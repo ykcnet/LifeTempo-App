@@ -1,10 +1,12 @@
 ﻿param(
-    [string]$BaseUrl = "http://127.0.0.1:4173",
+    [string]$BaseUrl = "",
     [string]$Token = "",
     [string]$File = ""
 )
 
-$root = "C:\Users\surface\LifeTempo-App"
+$root = $PSScriptRoot
+$port = if ($env:LIFETEMPO_PORT) { $env:LIFETEMPO_PORT } else { "4173" }
+if (-not $BaseUrl) { $BaseUrl = "http://127.0.0.1:$port" }
 $dir = Join-Path $root "data\calendar-sync-backups"
 
 if (-not $Token) {

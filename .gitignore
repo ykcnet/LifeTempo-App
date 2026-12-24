@@ -17,6 +17,8 @@ Install-Toolchain.ps1
 
 # local logs + machine-specific config
 autostart.log
+autostart.log.*
+autostart.pause
 ngrok.*.log
 server.*.log
 ngrok-url.txt

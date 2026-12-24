@@ -1,23 +1,26 @@
 LifeTempo 啟動說明
 ====================
 
-重要：請不要直接打開 index.html 檔案！
+重要：請不要直接打開 index.html 檔案（會遇到 CORS，功能不完整）。
 
-正確的啟動方式：
+一、桌面本機使用（AI 行程規劃，port 4174）
+1. 雙擊「啟動 LifeTempo.cmd」（需要 Node.js 24+；M 槽環境會自動使用
+   <drive>:\dev\tools\node\node.exe）。
+2. 開啟 http://localhost:4174。
 
-1. 開啟終端機（Terminal 或命令提示字元）
-2. 切換到 LifeTempo-App 目錄：
-   cd C:\Users\user\LifeTempo-App
-3. 執行以下命令啟動服務器：
-   node server.mjs
-4. 服務器啟動後，在瀏覽器中訪問：
-   http://localhost:4173
+二、手機同步／小秘書同步（port 4173 + ngrok）
+1. 自動：登入 Windows 後由 Startup 的 LifeTempo-autostart.vbs 啟動隱藏的
+   autostart.ps1 watchdog（路徑在 M:\dev\projects\lifetempo-app）。
+2. 手動：雙擊「啟動 LifeTempo（小秘書同步）.cmd」，會開兩個可見視窗
+   （LifeTempo server 與 ngrok）。舊的「啟動 LifeTempo（手機同步）.cmd」
+   已改為相同入口。
+3. ngrok 固定網址放在 repo 根目錄 ngrok-url.txt（或環境變數
+   LIFETEMPO_NGROK_URL），腳本會自動從 repo 所在磁碟推導 tools 路徑，
+   M 槽換代號仍可使用。
+4. 手機開啟該 https 網址，或在 App 內填入相同伺服器網址。
+5. 若手動關閉視窗，watchdog 會在 60 秒內補開隱藏伺服器與 ngrok。
 
-為什麼不能直接打開 index.html？
-- 直接從檔案系統打開會導致 CORS 錯誤
-- JavaScript 功能無法正常運作
-- API 調用會失敗
-
-如果無法啟動服務器：
-- 確保已安裝 Node.js（建議版本 18 或更高）
-- 在終端機執行 node --version 檢查版本
+三、資料與備份
+- data\lifetempo.sqlite 與 data\owner-token 已被 git 忽略；owner token 勿外流。
+- 還原同步備份：雙擊「還原同步備份.cmd」（已改為依腳本所在位置找 data/）。
+- 詳細架構、測試指令與待決策事項見 HANDOFF.md；專案規則見 AGENTS.md。

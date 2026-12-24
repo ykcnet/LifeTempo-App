@@ -1,5 +1,6 @@
 function searchView() {
-  const found = events.filter(matches).sort((a,b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start));
+  const found = events.filter(matches).sort((a,b) => a.date.localeCompare(b.date) || a.start.localeCompare(b.start))
+    .map(e => CalendarCore.eventInZone(e, selectedTz || deviceZone, deviceZone));
   return `<section class="card agenda"><h3>全站搜尋 · ${found.length} 筆</h3><p class="drag-hint">包含歷史與未來行程；重複行程以系列開始日期顯示。</p>${found.map(e=>`<div class="agenda-item" data-edit="${esc(e.id)}" data-occurrence="${e.date}"><i class="dot" style="background:${color(e)}"></i><span>${esc(e.title)}<small>${e.date} · ${e.allDay?'全天':formatTime(e.start)} · ${esc(e.repeat||'不重複')} ${esc(e.place||'')}</small></span></div>`).join('')||'<p>沒有符合的行程。</p>'}</section>`;
 }
 exportICS = function(){download(`lifetempo-${iso(today)}.ics`,CalendarCore.toICS(events),'text/calendar')};
@@ -268,6 +269,9 @@ openModal = function(event, defaults={}) {
     const occurrence=CalendarICS.expand(event,day,day).find(o=>o.occurrence===day);
     if(occurrence)event={...event,...occurrence,date:occurrence.occurrence,endDate:occurrence.occurrenceEndDate};
   }
+  const sourceZone=event?.timezone||selectedTz,displayZone=selectedTz||deviceZone;
+  const convertedEvent=event?CalendarCore.eventInZone(event,displayZone,deviceZone):event,converted=convertedEvent!==event;
+  if(converted)event=convertedEvent;
   const attachments = (event?.attachments||defaults.attachments||[]).map(a=>({...a}));
   originalOpenModal(event, {timezone:event?.timezone||selectedTz,...defaults,attachments});
   const form=$('#form');
@@ -280,7 +284,7 @@ openModal = function(event, defaults={}) {
       if(!events.some(item=>item.id===linkedEventId))unlinkDeletedTaskEvent(linkedEventId,linkedTaskId);
     };
   }
-  const zone=event?.timezone||selectedTz;
+  const zone=converted?displayZone:sourceZone;
   if(event?.icsData&&event.repeat!=='不重複'){
     for(const name of ['repeat','interval','monthlyMode','monthlyOrdinal','until','weekdays'])for(const input of form.querySelectorAll('[name="'+name+'"]'))input.disabled=true;
     const note=document.createElement('p');note.className='field full';note.textContent='此系列保留原始重複規則。預設只修改這一次；如需一併修改，請切換上方套用範圍。';form.querySelector('.form-grid').prepend(note);
@@ -321,7 +325,17 @@ openModal = function(event, defaults={}) {
     try {
       const incoming=await Promise.all(files.map(file=>new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve({name:file.name,type:file.type,size:file.size,data:reader.result});reader.onerror=reject;reader.readAsDataURL(file)})));
       attachments.push(...incoming);$('#eventFiles').value='';update();
-      submit(e);
+      let restore=null;
+      if(converted&&!form.elements.allDay.checked){
+        const source=CalendarCore.fieldsInZone({date:form.elements.date.value,start:form.elements.start.value,endDate:form.elements.endDate.value,end:form.elements.end.value},displayZone,sourceZone);
+        if(!source)return toast('此時間因夏令時間切換而不存在，請改選其他時間');
+        restore={date:form.elements.date.value,start:form.elements.start.value,endDate:form.elements.endDate.value,end:form.elements.end.value};
+        form.elements.date.value=source.date;form.elements.start.value=source.start;form.elements.endDate.value=source.endDate;form.elements.end.value=source.end;
+      }
+      try { submit(e); }
+      finally {
+        if(restore){form.elements.date.value=restore.date;form.elements.start.value=restore.start;form.elements.endDate.value=restore.endDate;form.elements.end.value=restore.end;}
+      }
     } catch {events=JSON.parse(previousEvents);tasks=JSON.parse(previousTasks);toast('儲存失敗，請減少附件大小或匯出備份後釋放瀏覽器空間');}
     finally {delete form.dataset.saving;}
   };
@@ -447,7 +461,7 @@ function openCalendarImport(options={}){
       }
     }else if(state.step===3){
       const existing=new Set(events.map(e=>e.id)),updates=state.incoming.filter(e=>existing.has(e.id)).length;
-      content.innerHTML=`<h3 tabindex="-1">確認要匯入的事件</h3><p>目的地：個人行事曆</p><p>共 ${state.incoming.length} 筆：新增 ${state.incoming.length-updates} 筆、更新 ${updates} 筆。</p><p>相同 ID 的事件會更新；其他現有事件會保留。</p><ul>${state.incoming.slice(0,10).map(e=>`<li>${esc(e.date)} · ${esc(e.title)}</li>`).join('')}</ul>${state.incoming.length>10?'<p>以上顯示前 10 筆。</p>':''}<button type="button" id="confirmCalendarImport" class="primary" ${state.incoming.length?'':'disabled'}>確認匯入 ${state.incoming.length} 筆事件</button>`;
+      content.innerHTML=`<h3 tabindex="-1">確認要匯入的事件</h3><p>目的地：個人行事曆</p><p>共 ${state.incoming.length} 筆：新增 ${state.incoming.length-updates} 筆、更新 ${updates} 筆。</p><p>相同 ID 的事件會更新；其他現有事件會保留。</p><ul>${state.incoming.slice(0,10).map(e=>`<li>${esc(CalendarCore.eventInZone(e,selectedTz,deviceZone).date)} · ${esc(e.title)}</li>`).join('')}</ul>${state.incoming.length>10?'<p>以上顯示前 10 筆。</p>':''}<button type="button" id="confirmCalendarImport" class="primary" ${state.incoming.length?'':'disabled'}>確認匯入 ${state.incoming.length} 筆事件</button>`;
       if(!state.incoming.length)status('沒有可匯入的事件，請回上一步調整範圍或選擇其他檔案。');
       button('confirmCalendarImport',()=>{lock(true);try{commitCalendarImport(state.incoming);state.busy=false;state.step=4;draw()}catch{lock(false);status('儲存失敗，請釋放瀏覽器空間後重試。原有事件未變更。')}});
     }else{

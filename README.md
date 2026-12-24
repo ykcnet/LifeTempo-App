@@ -1,6 +1,6 @@
 # LifeTempo-App（生活節奏）
 
-這是依照 `LifeTempo App.md` 製作的離線優先響應式行事曆原型。單機模式可直接以現代瀏覽器開啟 `index.html`；**預約服務模式**需使用 Node.js 24 或更新版本啟動內建 SQLite 後端。尚未產生任何安裝程式。
+這是依照 `LifeTempo App.md` 製作的離線優先響應式行事曆原型。單機模式可直接以現代瀏覽器開啟 `index.html`；**預約服務模式**需使用 Node.js 24 或更新版本啟動內建 SQLite 後端。Windows 已有本機啟動器與可攜同步腳本；Android 有 patch 版 APK（見下方 Android 注意事項與 `HANDOFF.md`）。
 
 ## 開啟預約服務
 
@@ -23,6 +23,14 @@ Android App 可在「行事曆設定 → 手機與電腦同步」按「一鍵連
 在「行事曆設定 → 手機與電腦同步」連線同一 LifeTempo 伺服器，輸入啟動服務時顯示的 owner token。手機瀏覽器與電腦需連到同一台伺服器；Android 原生 App 另需填可從手機連線的 HTTPS 伺服器網址。修改會自動同步行程、待辦、共享行事曆、分類、邀請管道、時區與時間格式。AI API Key、主題和瀏覽器通知權限不會同步。
 
 伺服器以 revision 防止舊資料覆蓋新資料；若兩端自上次同步後都修改，App 會暫停同步，提供「載入伺服器版」或「以本機資料覆蓋伺服器版」供確認。owner token 可讀寫該伺服器的私人日曆，請勿分享；區網 HTTP 僅限可信任網路，跨網路或 Android 原生 App 請使用 HTTPS。此功能是同一伺服器的裝置同步，不是帳號系統或多人權限服務。
+
+### 本機同步與可攜啟動（M 槽環境）
+
+- `啟動 LifeTempo（小秘書同步）.cmd` 呼叫 `start-sync.ps1`，以可見視窗啟動 port 4173 伺服器與 ngrok；舊的「手機同步」cmd 已指向同一入口。
+- 設定統一由 `sync-config.ps1` 解析：優先讀環境變數（`LIFETEMPO_NGROK_URL`、`LIFETEMPO_PORT`、`LIFETEMPO_HOST`、`LIFETEMPO_NODE`、`LIFETEMPO_NGROK`），其次讀 `ngrok-url.txt`（已 gitignore），並從 repo 所在磁碟推導 `<drive>:\dev\tools`，不寫死 M: 或 C: 路徑。
+- Startup 的 `LifeTempo-autostart.vbs` 會隱藏執行 `autostart.ps1` watchdog（每 60 秒檢查 4173 與 ngrok、具名 mutex 單一實例、log 1 MB 輪替、手動啟動期間以 `autostart.pause` 避免競爭）。
+- `data/`（SQLite、owner-token）與各 log 已 gitignore；owner token 勿外流。ngrok authtoken 位於 `%LOCALAPPDATA%\ngrok\ngrok.yml`。
+- 完整架構、測試、Android 版本差異與 C 槽合併方案見 `HANDOFF.md`；專案規則見 `AGENTS.md`。
 
 ## 2026-10-08 功能補強
 
@@ -84,6 +92,8 @@ GitHub Pages 僅提供本機儲存的 PWA 前端；Node／SQLite 預約服務、
 使用 Android Studio 開啟 `android/` 並執行 App。首次開啟後，長按手機主畫面空白處，選擇「小工具 → LifeTempo」，加入「月曆」、「今日行程」或「待辦事項」；加入後可拖曳邊緣調整寬、高。月曆標示當日及有行程日期，點擊月曆 Widget 會開啟 App 月視圖。Widget 快照僅在本機保存，Android Auto Backup 已關閉。
 
 Windows APK 建置工具、JDK、Gradle、Android SDK 與 LifeTempo 簽署金鑰的集中管理流程見 `android-apk-kit/README.md`。首次準備會下載工具鏈並要求使用者確認 Android SDK 授權；簽署金鑰密碼由 Windows DPAPI 保護。
+
+> **Android 版本注意**：目前 `android/app/build.gradle.kts` 仍是 1.1.5（versionCode 16），但手機安裝的是 1.1.17（28），且此 checkout 缺原生語音與完整 widget 實作；`release-tools/README.md` 說 APK 是以 baseline 1.1.13 patch 而來。不要直接用此 checkout 重建覆蓋手機版本，長期修復方案見 `HANDOFF.md`。
 
 ## 尚需服務端或原生 App 的部分
 

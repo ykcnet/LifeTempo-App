@@ -21,9 +21,9 @@ try {
         throw 'server.mjs is missing. Run this launcher inside the complete LifeTempo-App folder.'
     }
     if (-not (Test-LifeTempo)) {
-        $nodeCommand = Get-Command node -ErrorAction SilentlyContinue
-        $nodePath = if ($nodeCommand) { $nodeCommand.Source } else { Join-Path $env:ProgramFiles 'nodejs\node.exe' }
-        if (-not (Test-Path -LiteralPath $nodePath)) { throw 'Node.js was not found. Install Node.js 24 or later, then try again.' }
+        . (Join-Path $PSScriptRoot 'sync-config.ps1')
+        $nodePath = (Get-LifeTempoConfig).Node
+        if (-not $nodePath) { throw 'Node.js was not found. Install Node.js 24 or later, then try again.' }
         $nodeVersion = & $nodePath --version
         if ($LASTEXITCODE -ne 0 -or [int]($nodeVersion.TrimStart('v').Split('.')[0]) -lt 24) {
             throw "Node.js 24 or later is required. Current version: $nodeVersion"

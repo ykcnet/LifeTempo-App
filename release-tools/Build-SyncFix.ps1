@@ -16,10 +16,20 @@
 #
 # 注意：LifeTempo 之後更新時，要對新的 baseline 重跑一次這個腳本。
 
-param([Parameter(Mandatory=$true)][string]$BaselineApk)
+param(
+    [Parameter(Mandatory=$true)][string]$BaselineApk,
+    [string]$NgrokUrl = ''
+)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+if (-not $NgrokUrl) { $NgrokUrl = $env:LIFETEMPO_NGROK_URL }
+if (-not $NgrokUrl) {
+    $urlFile = Join-Path $root 'ngrok-url.txt'
+    if (Test-Path -LiteralPath $urlFile) { $NgrokUrl = (Get-Content -LiteralPath $urlFile -First 1).Trim() }
+}
+if (-not $NgrokUrl) { throw '找不到 ngrok 網址：請傳入 -NgrokUrl、設定 LIFETEMPO_NGROK_URL 或建立 ngrok-url.txt' }
+$ngrokUrlLiteral = $NgrokUrl.TrimEnd('/').Replace("'", "''")
 $kit = Join-Path $root 'android-apk-kit'
 $out = Join-Path $kit 'output'
 $stage = Join-Path $out 'syncfix'
@@ -73,7 +83,7 @@ $bc = $bc -replace "\}catch\(error\)\{toast\(error\.message\|\|'[^']*'\);return 
 $bc = $bc -replace "const origin=native\?localStorage\.getItem\(calendarSyncServerUrlKey\):location\.origin;",
                    "let origin=native?((((document.querySelector('#calendarSyncServerUrl')||{}).value||'').trim().replace(/\/$/,''))||localStorage.getItem(calendarSyncServerUrlKey)):location.origin;"
 $bc = $bc -replace "const url=new URL\(origin\);",
-                   "let url;try{url=new URL(origin);}catch(__e){url=new URL('https://bulldozer-gathering-spectator.ngrok-free.dev');origin=url.origin;}"
+                   "let url;try{url=new URL(origin);}catch(__e){url=new URL('$ngrokUrlLiteral');origin=url.origin;}"
 [IO.File]::WriteAllText($bcPath, $bc, $utf8)
 
 $en = [IO.File]::ReadAllText($enPath, [Text.Encoding]::UTF8)

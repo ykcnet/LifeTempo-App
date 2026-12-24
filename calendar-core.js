@@ -118,5 +118,24 @@
     }
     return result;
   }
-  scope.CalendarCore = {occurs, expand, toICS, instant, parts, display, addDays, endDate};
+  // Editor presents times in the display zone and converts back to the event zone on save.
+  function fieldsInZone(fields,fromZone,toZone) {
+    if(!fromZone||!toZone||fromZone===toZone)return fields;
+    const start=instant(fields.date,fields.start,fromZone),last=fields.endDate||fields.date,end=instant(last,fields.end,fromZone);
+    if(start===null||end===null)return null;
+    const a=parts(start,toZone),b=parts(end,toZone);
+    return {date:a.date,start:a.time,endDate:b.date,end:b.time};
+  }
+  function eventInZone(event,toZone,fallbackZone) {
+    if(!event||event.allDay||!event.start||!event.end)return event;
+    const fromZone=event.timezone||fallbackZone;
+    if(!fromZone||!toZone||fromZone===toZone)return event;
+    const last=event.endDate||endDate(event);
+    const start=Number.isFinite(event.startInstant)?event.startInstant:instant(event.date,event.start,fromZone);
+    const end=Number.isFinite(event.endInstant)?event.endInstant:instant(last,event.end,fromZone);
+    if(start===null||end===null)return event;
+    const a=parts(start,toZone),b=parts(end,toZone);
+    return {...event,date:a.date,endDate:b.date,start:a.time,end:b.time};
+  }
+  scope.CalendarCore = {occurs, expand, toICS, instant, parts, display, addDays, endDate, fieldsInZone, eventInZone};
 })(globalThis);

@@ -39,6 +39,18 @@ test('timezone conversion crosses dates and observes summer/winter offsets',()=>
   assert.equal(CalendarCore.instant('2026-03-08','02:30','America/New_York'),null);
   assert.equal(new Date(CalendarCore.instant('2026-11-01','01:30','America/New_York')).toISOString(),'2026-11-01T05:30:00.000Z');
 });
+test('editor fields show display-zone times and convert back to the event zone on save',()=>{
+  const record=CalendarICS.parse('BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:place\r\nSUMMARY:海灘\r\nDTSTART:20261227T011500Z\r\nDTEND:20261227T015500Z\r\nEND:VEVENT\r\nEND:VCALENDAR')[0];
+  const occurrence=CalendarICS.expand(record,'2026-12-27','2026-12-27')[0];
+  const shown=CalendarCore.eventInZone({...record,...occurrence},'Asia/Taipei','Asia/Taipei');
+  assert.equal(shown.date,'2026-12-27');assert.equal(shown.start,'09:15');assert.equal(shown.end,'09:55');assert.equal(shown.timezone,'UTC');
+  assert.deepEqual(CalendarCore.fieldsInZone(shown,'Asia/Taipei','UTC'),{date:'2026-12-27',start:'01:15',endDate:'2026-12-27',end:'01:55'});
+  const early=CalendarCore.eventInZone({id:'early',date:'2026-12-26',start:'16:30',end:'17:30',timezone:'UTC'},'Asia/Taipei','Asia/Taipei');
+  assert.equal(early.date,'2026-12-27');assert.equal(early.start,'00:30');
+  assert.deepEqual(CalendarCore.fieldsInZone({date:'2026-12-27',start:'23:30',endDate:'2026-12-28',end:'01:30'},'Asia/Taipei','UTC'),{date:'2026-12-27',start:'15:30',endDate:'2026-12-27',end:'17:30'});
+  const unchanged=CalendarCore.eventInZone({id:'all',allDay:true,date:'2026-12-27',endDate:'2026-12-28',timezone:'UTC'},'Asia/Taipei','Asia/Taipei');
+  assert.equal(unchanged.allDay,true);assert.equal(unchanged.date,'2026-12-27');
+});
 test('ICS round trip preserves timezone, recurrence, exceptions and alarms',()=>{
   const code=fs.readFileSync('enhancements.js','utf8');
   const c=vm.createContext({crypto:globalThis.crypto,CalendarICS});
