@@ -9,6 +9,7 @@
 ## 常用指令
 
 - 全部測試：`node --test`（約 11 秒，應為 0 fail）。
+- 版本來源：改版本時同步更新 `version.json`，再執行 `node build-app-version.mjs`，並確認 `android/app/build.gradle.kts` 一致（測試會檢查）。
 - 重建 Pages 白名單：`node build-pages.mjs`（`pages.test.mjs` 也會跑）。
 - 本機桌面（4174）：`啟動 LifeTempo.cmd` 或 `start-lifetempo.ps1`。
 - Android release 重建（baseline patch）：`. M:\dev\tools\env.ps1; .\release-tools\Rebuild-Release.ps1`。
@@ -22,7 +23,7 @@
 
 ## Android 注意
 
-- 手機目前 1.1.17（28）；最新重建產物是 `android-apk-kit/output/LifeTempo-1.1.19-release.apk`（以 1.1.18 baseline patch、同 release key 簽章）。repo `android/app/build.gradle.kts` 已對齊 1.1.19（30），但 checkout 仍缺 baseline 原生語音/完整 widget；不要直接用 `android/` 全量重建或替換 baseline 原生編譯內容。詳見 `HANDOFF.md` 與 `release-tools/README.md`。
+- 手機目前已安裝 1.1.20（31）；最新重建產物是 `android-apk-kit/output/LifeTempo-1.1.20-release.apk`（以 1.1.18 baseline patch、同 release key 簽章）。repo `android/app/build.gradle.kts` 已對齊 1.1.20（31），但 checkout 仍缺 baseline 原生語音/完整 widget；不要直接用 `android/` 全量重建或替換 baseline 原生編譯內容。版本顯示來源為 `version.json` / `app-version.js`（`node build-app-version.mjs`）。詳見 `HANDOFF.md` 與 `release-tools/README.md`。
 - AI 行程規劃、AI 設定、`/api/ai/*` 與相關匯入匯出已移除（改由 SchedMyTour 取代），不要再加回來。
 - 簽章金鑰在 `android-apk-kit/private`（目前需從 C 槽副本保存）；release key 只能用於 `com.ykcnet.lifetempo`。
 

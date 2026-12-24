@@ -1,7 +1,12 @@
-' LifeTempo auto-start (portable)
-' Put a shortcut/copy of this file in the Windows Startup folder.
-' It starts autostart.ps1 from the same folder, hidden.
+' LifeTempo auto-start: wait up to 2 minutes for autostart.ps1 next to this file, then launch hidden.
 Set fso = CreateObject("Scripting.FileSystemObject")
-scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
 Set sh = CreateObject("WScript.Shell")
-sh.Run "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File """ & scriptDir & "\autostart.ps1""", 0, False
+scriptDir = fso.GetParentFolderName(WScript.ScriptFullName)
+target = scriptDir & "\autostart.ps1"
+For i = 1 To 24
+  If fso.FileExists(target) Then
+    sh.Run "powershell.exe -NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File """ & target & """", 0, False
+    WScript.Quit 0
+  End If
+  WScript.Sleep 5000
+Next

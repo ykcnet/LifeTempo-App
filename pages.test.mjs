@@ -10,12 +10,21 @@ const read=path=>fs.readFileSync(new URL(path,root),'utf8');
 test('Pages build emits only the allowlisted static PWA files',()=>{
   execFileSync(process.execPath,['build-pages.mjs'],{cwd:new URL('.',import.meta.url)});
   const output=new URL('./_site/',root);
-  for(const file of ['.nojekyll','index.html','manifest.webmanifest','sw.js','vendor/ical.js','LifeTempo-Icons/android/play-store-512.png','.well-known/assetlinks.json']) {
+  for(const file of ['.nojekyll','index.html','app-version.js','manifest.webmanifest','sw.js','vendor/ical.js','LifeTempo-Icons/android/play-store-512.png','.well-known/assetlinks.json']) {
     assert.equal(fs.existsSync(new URL(file,output)),true,file);
   }
   for(const file of ['server.mjs','data/owner-token','android/app/build.gradle.kts','localization-sources/tw-2027.csv']) {
     assert.equal(fs.existsSync(new URL(file,output)),false,file);
   }
+});
+
+test('version.json, app-version.js, gradle and UI stay aligned',()=>{
+  const json=JSON.parse(read('version.json')),bundle=read('app-version.js'),gradle=read('android/app/build.gradle.kts'),html=read('index.html');
+  assert.match(bundle,new RegExp("name: '" + json.name.replaceAll('.', '\\.') + "', code: " + json.code + ", label: '" + json.name + '（' + json.code + '）'));
+  assert.match(gradle,new RegExp('versionCode = ' + json.code + '\\b'));
+  assert.match(gradle,new RegExp('versionName = "' + json.name.replaceAll('.', '\\.') + '"'));
+  assert.match(html,/<script src="app-version\.js"><\/script>/);
+  assert.match(html,/id="appVersionInfo"/);
 });
 
 test('mobile keeps calendar navigation controls and AI planning is removed',()=>{

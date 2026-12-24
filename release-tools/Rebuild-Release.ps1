@@ -1,15 +1,18 @@
-﻿# Rebuild LifeTempo release APK from the latest baseline APK by replacing web assets.
+﻿# Rebuild LifeTempo release APK from the latest baseline APK by replacing web assets. Defaults come from version.json; repack-apk.mjs keeps resources.arsc stored/aligned.
 # Preserves baseline native code (speech, widgets) and signs with the existing release key.
 param(
     [string]$BaselineApk = (Join-Path (Split-Path $PSScriptRoot -Parent) 'android-apk-kit\output\LifeTempo-1.1.18-calendarfix.apk'),
     [string]$FromVersionName = '1.1.18',
     [int]$FromVersionCode = 29,
-    [string]$VersionName = '1.1.19',
-    [int]$VersionCode = 30
+    [string]$VersionName = '',
+    [int]$VersionCode = 0
 )
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
+$versionInfo = Get-Content (Join-Path $root 'version.json') -Raw | ConvertFrom-Json
+if (-not $VersionName) { $VersionName = [string]$versionInfo.name }
+if ($VersionCode -le 0) { $VersionCode = [int]$versionInfo.code }
 $kit = Join-Path $root 'android-apk-kit'
 $out = Join-Path $kit 'output'
 $stage = Join-Path $out "rebuild-$VersionName"
@@ -39,43 +42,9 @@ try {
 & node (Join-Path $PSScriptRoot 'bump-manifest-version.mjs') $manifestPath $FromVersionName $FromVersionCode $VersionName $VersionCode
 if ($LASTEXITCODE -ne 0) { throw 'Manifest version patch failed' }
 
-$sourceZip = [IO.Compression.ZipFile]::OpenRead((Resolve-Path -LiteralPath $BaselineApk))
 $unsigned = Join-Path $stage 'unsigned.apk'
-$stream = [IO.File]::Open($unsigned, [IO.FileMode]::Create)
-$destZip = [IO.Compression.ZipArchive]::new($stream, [IO.Compression.ZipArchiveMode]::Create)
-$written = New-Object 'System.Collections.Generic.HashSet[string]'
-try {
-    foreach ($entry in $sourceZip.Entries) {
-        if ($entry.FullName -match '^META-INF/(MANIFEST\.MF|[^/]+\.(SF|RSA|DSA|EC))$') { continue }
-        if ($entry.FullName -match '^assets/ai-(browser|planner|request|request-core)\.js$') { continue }
-        $replacement = $null
-        if ($entry.FullName -eq 'AndroidManifest.xml') {
-            $replacement = $manifestPath
-        } elseif ($entry.FullName -like 'assets/*') {
-            $relative = $entry.FullName.Substring('assets/'.Length)
-            $local = Join-Path $root ($relative -replace '/', '\')
-            if (Test-Path -LiteralPath $local -PathType Leaf) { $replacement = $local }
-        }
-        $dest = $destZip.CreateEntry($entry.FullName, [IO.Compression.CompressionLevel]::NoCompression)
-        $writer = $dest.Open()
-        $inputStream = if ($replacement) { [IO.File]::OpenRead($replacement) } else { $entry.Open() }
-        try { $inputStream.CopyTo($writer) } finally { $inputStream.Dispose(); $writer.Dispose() }
-        [void]$written.Add($entry.FullName)
-    }
-    # Files referenced by the current web app but absent from the baseline APK.
-    foreach ($name in @('speech-session.js')) {
-        $entryName = "assets/$name"
-        if ($written.Contains($entryName)) { continue }
-        $local = Join-Path $root $name
-        if (-not (Test-Path -LiteralPath $local)) { throw "Required asset missing in repo: $name" }
-        $dest = $destZip.CreateEntry($entryName, [IO.Compression.CompressionLevel]::NoCompression)
-        $writer = $dest.Open()
-        $inputStream = [IO.File]::OpenRead($local)
-        try { $inputStream.CopyTo($writer) } finally { $inputStream.Dispose(); $writer.Dispose() }
-    }
-} finally {
-    $destZip.Dispose(); $stream.Dispose(); $sourceZip.Dispose()
-}
+& node (Join-Path $PSScriptRoot 'repack-apk.mjs') (Resolve-Path -LiteralPath $BaselineApk) $unsigned $manifestPath $root 'app-version.js,speech-session.js'
+if ($LASTEXITCODE -ne 0) { throw 'Repack failed' }
 
 $aligned = Join-Path $stage 'aligned.apk'
 & (Join-Path $buildTools 'zipalign.exe') -f -p 4 $unsigned $aligned
