@@ -185,11 +185,6 @@ render = function () {
     applySystemTheme();
   };
   if(view==='設定') {
-    if(isMobileExperience()){
-      const aiHeading=[...main.querySelectorAll('h3')].find(heading=>heading.textContent.trim()==='AI 設定');
-      let node=aiHeading;
-      while(node&&!(node.matches('h3')&&node.textContent.trim()==='通知')){const next=node.nextElementSibling;node.remove();node=next}
-    }
     const palettes=document.createElement('div');palettes.className='tool-row';
     palettes.innerHTML='<span>主題配色：</span>'+[['#6c5ce7','薰衣草'],['#138a91','湖水綠'],['#be526f','玫瑰']].map(([color,name])=>`<button data-accent="${color}">${name}</button>`).join('');
     $('.main .card')?.append(palettes);
@@ -197,17 +192,7 @@ render = function () {
     const syncState=window.LifeTempoCalendarSync?.getState()||{connected:false,status:'尚未連線同步伺服器',conflict:false};
     const syncServerField=window.LifeTempoWidget?`<div class="field"><label for="calendarSyncServerUrl">同步伺服器 HTTPS 網址</label><input id="calendarSyncServerUrl" type="url" value="${esc(localStorage.getItem('lifetempo.calendarSyncServerUrl')||'')}" placeholder="https://calendar.example.com"><small>輸入可由這支手機連線、且與電腦使用相同的 LifeTempo 伺服器網址。</small></div>`:'';
     const syncPanel=document.createElement('section');syncPanel.className='card agenda';syncPanel.id='calendarSyncPanel';
-    syncPanel.innerHTML=`<h3>手機與電腦同步</h3><p>行程、待辦、共享行事曆、分類、邀請管道與顯示時區會同步到 LifeTempo 伺服器；AI API Key 不會同步。每台裝置需連到同一台伺服器（網址可因 localhost／區網 IP 而不同），並輸入同一 owner token。資料包含私人行程：區網 HTTP 僅限可信任網路，跨網路請使用 HTTPS。</p>${syncServerField}<div class="tool-row"><button type="button" class="primary" id="calendarSyncConnect">${syncState.connected&&!window.LifeTempoWidget?'立即同步':'連線／同步伺服器'}</button>${syncState.connected?'<button type="button" id="calendarSyncReconnect">重新連線</button>':''}</div><p id="calendarSyncStatus" role="status">${esc(syncState.status)}</p><div id="calendarSyncConflict" ${syncState.conflict?'':'hidden'} role="alert"><p>手機與電腦都有尚未同步的修改。請明確選擇一份資料；選擇前不會覆蓋任何一端。</p><div class="tool-row"><button type="button" id="calendarSyncUseServer">載入伺服器版並取代本機資料</button><button type="button" id="calendarSyncKeepLocal">以本機資料覆蓋伺服器版</button></div></div>`;
-    if(window.LifeTempoWidget){
-      const aiSetup=document.createElement('div');aiSetup.className='field';
-      aiSetup.innerHTML='<label>Android AI 後端</label><small>一鍵連線此 HTTPS 伺服器，依已配置的 provider 自動設定 AI。owner token 僅保存在工作階段；AI API Key 會傳送至此自架伺服器。</small><button type="button" class="tool-row" id="androidAISetup">一鍵連線 AI</button><small id="androidAIStatus" role="status" aria-live="polite">內建 AI 不支援 Android WebView，可連線自架 AI 服務使用。</small>';
-      syncPanel.querySelector('#calendarSyncStatus')?.before(aiSetup);
-      aiSetup.querySelector('#androidAISetup').onclick=async event=>{
-        const button=event.currentTarget;button.disabled=true;button.textContent='正在連線…';
-        try{await connectAndroidAIBackend()}
-        finally{if(button.isConnected){button.disabled=false;button.textContent='一鍵連線 AI'}}
-      };
-    }
+    syncPanel.innerHTML=`<h3>手機與電腦同步</h3><p>行程、待辦、共享行事曆、分類、邀請管道與顯示時區會同步到 LifeTempo 伺服器。每台裝置需連到同一台伺服器（網址可因 localhost／區網 IP 而不同），並輸入同一 owner token。資料包含私人行程：區網 HTTP 僅限可信任網路，跨網路請使用 HTTPS。</p>${syncServerField}<div class="tool-row"><button type="button" class="primary" id="calendarSyncConnect">${syncState.connected&&!window.LifeTempoWidget?'立即同步':'連線／同步伺服器'}</button>${syncState.connected?'<button type="button" id="calendarSyncReconnect">重新連線</button>':''}</div><p id="calendarSyncStatus" role="status">${esc(syncState.status)}</p><div id="calendarSyncConflict" ${syncState.conflict?'':'hidden'} role="alert"><p>手機與電腦都有尚未同步的修改。請明確選擇一份資料；選擇前不會覆蓋任何一端。</p><div class="tool-row"><button type="button" id="calendarSyncUseServer">載入伺服器版並取代本機資料</button><button type="button" id="calendarSyncKeepLocal">以本機資料覆蓋伺服器版</button></div></div>`;
     main?.append(syncPanel);
     window.LifeTempoDriveSync?.mount(syncPanel);
     if(syncState.connected&&!window.LifeTempoWidget){
@@ -226,9 +211,8 @@ render = function () {
   }
   const more=document.createElement('button');more.textContent='☰ 更多';
   more.onclick=()=>{
-    openFormModal('工作區',`<div class="field full"><label>前往功能</label><select name="destination"><option value="週">日曆首頁</option><option value="待辦">待辦事項</option><option value="預約">空檔預約</option><option value="共享行事曆">共享行事曆</option><option value="共享">管理共享與權限</option><option value="設定">行事曆設定</option><option value="ai-import">AI 行程匯入</option><option value="manage-categories">管理分類</option></select></div><div class="field full"><label>我的分類</label><select name="category"><option value="全部">所有行程</option>${Object.keys(COLORS).map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select></div>`,'開啟',fd=>{
+    openFormModal('工作區',`<div class="field full"><label>前往功能</label><select name="destination"><option value="週">日曆首頁</option><option value="待辦">待辦事項</option><option value="預約">空檔預約</option><option value="共享行事曆">共享行事曆</option><option value="共享">管理共享與權限</option><option value="設定">行事曆設定</option><option value="manage-categories">管理分類</option></select></div><div class="field full"><label>我的分類</label><select name="category"><option value="全部">所有行程</option>${Object.keys(COLORS).map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select></div>`,'開啟',fd=>{
       const destination=fd.get('destination');
-      if(destination==='ai-import'){$('#actionWrap')?.remove();openAIImport();return false;}
       if(destination==='manage-categories'){$('#actionWrap')?.remove();manageCategories();return false;}
       category=fd.get('category')||'全部';calendarFilter='';
       navigatePageView(destination);
@@ -399,12 +383,11 @@ function loadGoogleIdentity(){
   return googleIdentityReady;
 }
 function openCalendarImport(options={}){
-  const desktopAI=options.desktopAI===true;
   $('#actionWrap')?.remove();
   const from=new Date(today);from.setFullYear(from.getFullYear()-1);
   const to=new Date(today);to.setFullYear(to.getFullYear()+1);
-  const state={step:desktopAI?2:1,source:desktopAI?'desktop-ai':'google',incoming:[],from:iso(from),to:iso(to),busy:false,run:0};
-  openFormModal(desktopAI?'匯入桌面版 AI 規劃':'匯入自己的行事曆','<div id="importWizard" class="field full"></div>','關閉',()=>{});
+  const state={step:1,source:'google',incoming:[],from:iso(from),to:iso(to),busy:false,run:0};
+  openFormModal('匯入自己的行事曆','<div id="importWizard" class="field full"></div>','關閉',()=>{});
   const wrap=$('#actionWrap'),panel=$('#importWizard');
   wrap.querySelector('.modal-actions').remove();
   wrap.onclick=event=>{if(event.target===wrap&&!state.busy)wrap.remove()};
@@ -446,13 +429,12 @@ function openCalendarImport(options={}){
       }else{
         const guides={
           'google-file':'在電腦開啟 Google 日曆 → 設定 → 匯入及匯出 → 匯出。解壓縮下載的 ZIP，選擇你要匯入的 .ics 檔案。',
-          'desktop-ai':'選擇桌面版 AI 規劃頁「匯出規劃給手機」產生的 JSON 檔案。',
           outlook:'先從 Outlook 匯出要使用的行事曆為 .ics 檔案；桌面版可在行事曆的「檔案 → 儲存行事曆」選擇日期範圍。此版本尚未提供 Microsoft 帳號直接連線。',
           apple:'在 Mac 開啟「行事曆」，選取要匯出的行事曆 → 檔案 → 輸出 → 輸出，儲存為 .ics 檔案。',
           other:'在原本的行事曆 App 尋找「匯出」或「備份」，選擇 iCalendar（.ics）格式。若沒有此功能，請先向該 App 確認是否支援匯出。',
           backup:'選擇之前從 LifeTempo 匯出的 JSON 備份。此流程只匯入事件至個人行事曆，不覆寫設定、待辦或共享權限。'
         };
-        const jsonImport=['backup','desktop-ai'].includes(state.source);
+        const jsonImport=state.source==='backup';
         content.innerHTML=`<h3 tabindex="-1">準備並選擇行事曆檔案</h3><p>1. ${guides[state.source]}</p><p>2. 選擇檔案。<br>3. 下一步檢查事件數量與內容後，再確認匯入。</p><div class="field"><label for="wizardFile">${jsonImport?'JSON 規劃檔':'ICS 行事曆檔案'}</label><input id="wizardFile" type="file" accept="${jsonImport?'.json':'.ics'}"></div><p>ZIP 請先解壓縮。若有多個行事曆，可逐一匯入。</p>`;
         panel.querySelector('#wizardFile').onchange=async event=>{
           const file=event.target.files[0];if(!file)return;const run=++state.run;lock(true);status('正在讀取檔案，尚未儲存…');
@@ -465,7 +447,7 @@ function openCalendarImport(options={}){
       if(!state.incoming.length)status('沒有可匯入的事件，請回上一步調整範圍或選擇其他檔案。');
       button('confirmCalendarImport',()=>{lock(true);try{commitCalendarImport(state.incoming);state.busy=false;state.step=4;draw()}catch{lock(false);status('儲存失敗，請釋放瀏覽器空間後重試。原有事件未變更。')}});
     }else{
-      content.innerHTML=`<h3 tabindex="-1">匯入完成</h3><p>已將 ${state.incoming.length} 筆${desktopAI?'桌面版 AI 規劃':'事件'}匯入個人行事曆。</p><p>${desktopAI?'下次桌面版重新規劃時，可再次匯入新檔案。':'來源行事曆後續有變動時，可再次匯入。'}</p><button type="button" class="primary" id="showImportedCalendar">查看個人行事曆</button>`;
+      content.innerHTML=`<h3 tabindex="-1">匯入完成</h3><p>已將 ${state.incoming.length} 筆事件匯入個人行事曆。</p><p>來源行事曆後續有變動時，可再次匯入。</p><button type="button" class="primary" id="showImportedCalendar">查看個人行事曆</button>`;
       panel.querySelector('#importClose').hidden=true;
       button('showImportedCalendar',()=>{calendarFilter='personal';category='全部';query='';attendeeFilter='';view='月';if(state.incoming[0])cursor=parse(state.incoming[0].date);wrap.remove();render()});
     }
@@ -473,7 +455,6 @@ function openCalendarImport(options={}){
   }
   function lock(value){state.busy=value;panel.querySelectorAll('button,input,select').forEach(node=>node.disabled=value)}
   draw();
-  if(desktopAI)panel.querySelector('#wizardFile')?.click();
 }
 function prepareCalendarFile(name,text,isBackup){
   try{

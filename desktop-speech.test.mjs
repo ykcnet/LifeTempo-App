@@ -15,7 +15,7 @@ test('desktop permission and network failures remain visible after recognition e
     class SR {constructor(){native=this}start(){}}
     const ctx=vm.createContext({window:{SpeechRecognition:SR},$:node,root:{insertAdjacentHTML(){}},setTimeout,clearTimeout});
     vm.runInContext(fs.readFileSync('speech-session.js','utf8'),ctx);
-    vm.runInContext(html.slice(html.indexOf('function openNaturalInput()'),html.indexOf('const CUSTOM_ENDPOINTS')),ctx);
+    vm.runInContext(html.slice(html.indexOf('function openNaturalInput()'),html.indexOf('function settingsView(')),ctx);
     ctx.openNaturalInput();node('#voiceInput').onclick();native.onerror({error});native.onend();
     assert.match(node('#nlpVoiceStatus').textContent,/Win \+ H/);
     assert.equal(node('#voiceInput').textContent,'🎙 開始語音輸入');

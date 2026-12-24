@@ -30,8 +30,8 @@ android {
         applicationId = "com.ykcnet.lifetempo"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "1.1.5"
+        versionCode = 30
+        versionName = "1.1.19"
     }
 
     signingConfigs {

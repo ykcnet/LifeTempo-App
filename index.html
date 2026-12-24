@@ -49,7 +49,7 @@ body{font-size:1rem;line-height:1.6}
 button,input,select,textarea{font-family:inherit}
 .field label,.choice-btn,.nav button,.cat-filter,.date-title,.agenda-item,.todo-row{font-size:1rem;line-height:1.5}
 .field input,.field textarea,.field select,.search input,#nlpText{font-size:1rem!important;line-height:1.6}
-select option{font-size:1rem}.ai-select{width:100%;padding:8px 10px;border-radius:8px;border:1px solid #c9cedd;background:#fff;color:#1f2430}.ai-select option{background:#fff;color:#1f2430}body.dark .ai-select{background:#191c27;color:#f1f4fc;border-color:#46516a}body.dark .ai-select option{background:#191c27;color:#f1f4fc}
+select option{font-size:1rem}
 .drag-hint,.field small,.modal small,.agenda small,.local-source,.local-weather small,.local-weather details{font-size:.9375rem!important;line-height:1.75}
 .hero p,.side-bottom,.bottom-note,.empty,.crumb,.nav-label,.agenda-date,.local-weather p{font-size:.9375rem;line-height:1.7}
 .pill,.local-badge,.lunar,.weeknum{font-size:.8125rem;line-height:1.5}
@@ -204,9 +204,6 @@ select option{font-size:1rem}.ai-select{width:100%;padding:8px 10px;border-radiu
 .nav .help-btn{width:24px;height:24px;min-width:24px;min-height:24px;padding:0;margin:0;justify-self:center;border:1px solid #138a91;background:#138a91;color:#fff;font-size:14px;font-weight:700;box-shadow:0 0 0 2px #138a9126}
 .nav .help-btn:hover{background:#0f7379;color:#fff;border-color:#0f7379}
 #add,.top-actions #theme{display:none!important}
-#aiPlanBtn,#aiImportNav{display:none!important}
-@media(min-width:651px){#aiPlanBtn,#aiPlanNav,#aiSettingsSection{display:none!important}#aiImportNav{display:flex!important}}
-#aiImportNav{color:#800020!important}
 .nav button[data-goview="週"].active:not(:hover){background:transparent!important;color:#777e91!important}
 /* Desktop calendar: compact columns and a consistent light/dark palette. */
 @media(min-width:651px){
@@ -254,100 +251,7 @@ body.dark .event.overlapped{box-shadow:0 0 0 1px #222635}
   .app{padding-top:var(--top-nav-h,64px);padding-bottom:16px}
 }
 </style>
-<body><div id="root"></div><script src="speech-session.js"></script><script src="localization-data.js"></script><script src="localization-core.js"></script><script src="calendar-core.js"></script><script src="vendor/ical.js"></script><script src="calendar-ics.js"></script><script src="ai-request.js"></script><script>
-(function(){
-  const clean=value=>String(value||'').replace(/\*\*/g,'').trim();
-  const dateValue=(year,month,day)=>{
-    const date=new Date(Number(year),Number(month)-1,Number(day));
-    return date.getFullYear()===Number(year)&&date.getMonth()===Number(month)-1&&date.getDate()===Number(day)
-      ?`${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`:'';
-  };
-  const categoryFor=text=>{
-    if(/早餐|午餐|晚餐|下午茶|美食|小吃|咖啡|便當|飲食/.test(text))return '個人';
-    if(/交通|高鐵|火車|車程|搭乘|前往|返回|返程|車站|還車|機場/.test(text))return '旅遊';
-    if(/景點|博物館|古蹟|老街|園區|市場|展覽|遊覽/.test(text))return '旅遊';
-    return '其他';
-  };
-  function parse(markdown,defaultYear){
-    const events=[];let year=Number(defaultYear)||new Date().getFullYear(),activeDate='',lastMonth=0,lastDate='';
-    for(const raw of String(markdown||'').split(/\r?\n/)){
-      const heading=raw.match(/^\s*#{0,3}\s*(?:\*\*)?[^\n]*?\bDay\s*\d+\s*[：:]\s*(?:(20\d{2})\s*[年/-])?(\d{1,2})\s*[月/-]\s*(\d{1,2})\s*日?/i)
-        ||raw.match(/^\s*#{0,3}\s*(?:\*\*)?[^\n]*?第\s*\d+\s*天\s*[：:]\s*(?:(20\d{2})\s*[年/-])?(\d{1,2})\s*[月/-]\s*(\d{1,2})\s*日?/i);
-      if(heading){
-        const explicitYear=heading[1],month=Number(heading[2]),day=Number(heading[3]);
-        if(explicitYear)year=Number(explicitYear);else if(lastMonth&&month<lastMonth)year++;
-        activeDate=dateValue(year,month,day);lastMonth=month;lastDate=activeDate;
-        continue;
-      }
-      const bullet=raw.match(/^\s*[-*+•]\s+(.+)$/);if(!bullet)continue;
-      const line=bullet[1].replace(/\*\*/g,'').trim();
-      const timed=line.match(/^(\d{1,2}):(\d{2})(?:\s*[-–—~～至到]\s*(?:(\d{1,2}):(\d{2}))?)?\s*\|\s*(.+)$/);
-      if(!timed)continue;
-      const hour=Number(timed[1]),minute=Number(timed[2]),endHour=timed[3]==null?null:Number(timed[3]),endMinute=timed[4]==null?null:Number(timed[4]);
-      const validClock=(h,m)=>h>=0&&h<=23&&m>=0&&m<=59;
-      const start=validClock(hour,minute)?`${String(hour).padStart(2,'0')}:${String(minute).padStart(2,'0')}`:'';
-      const end=endHour==null?'':validClock(endHour,endMinute)?`${String(endHour).padStart(2,'0')}:${String(endMinute).padStart(2,'0')}`:'';
-      const source=timed[5].trim(),links=[...source.matchAll(/\[[^\]]*\]\((https?:\/\/[^)]+)\)/g)].map(match=>match[1]);
-      const title=clean(source.replace(/\[([^\]]*)\]\(https?:\/\/[^)]+\)/g,'$1').replace(/<https?:\/\/[^>]+>/g,''));
-      const titleBreak=title.search(/[（(]/),conciseTitle=titleBreak>0?title.slice(0,titleBreak).trim():title,notes=conciseTitle===title?'':title;
-      let date=activeDate;
-      const inline=source.match(/(?:20\d{2}\s*[年/-])?(\d{1,2})\s*[月/-]\s*(\d{1,2})\s*日?/);
-      if(inline){const inlineYear=source.match(/(20\d{2})\s*[年/-]/);date=dateValue(inlineYear?Number(inlineYear[1]):year,Number(inline[1]),Number(inline[2]));}
-      let endDate=date;
-      if(date&&start&&end&&end<start&&hour>=18&&endHour<6){const d=new Date(date+'T00:00:00');d.setDate(d.getDate()+1);endDate=dateValue(d.getFullYear(),d.getMonth()+1,d.getDate());}
-      const category=categoryFor(title);
-      events.push({date,start,end,endDate,title:conciseTitle,category,place:'',notes,links,source:raw.trim(),missingDate:!date,missingStart:!start,missingEnd:!end});
-    }
-    return {events,year,lastDate};
-  }
-  globalThis.AIImport={parse};
-  function open(options){
-    const {root,escapeHtml,events,save,render,toast,calendarId,timezone,categories,permission}=options;
-    if(permission==='read-only'){toast('唯讀行事曆不能匯入行程');return;}
-    const year=new Date().getFullYear();
-    root.insertAdjacentHTML('beforeend',`<div class="modal-wrap" id="aiImportWrap"><section class="modal" style="width:min(980px,100%);max-height:94vh;overflow:auto"><h2>AI 行程匯入</h2><p class="drag-hint">貼上外部 AI 產生的 Markdown 行程，或讀取 .md 檔，例如「📅 Day 1：10/24」及「09:30 - 11:15 | 行程名稱」。未寫年份時依下方年份推算，跨年日期會自動遞增。</p><div class="field"><label for="aiImportYear">未標示年份時使用</label><input id="aiImportYear" type="number" min="1900" max="2200" value="${year}" style="max-width:180px"></div><div class="field"><label for="aiImportSource">行程文字</label><textarea id="aiImportSource" rows="10" placeholder="貼上外部 AI 行程…"></textarea></div><div class="tool-row"><input id="aiImportFile" type="file" accept=".md,.markdown,text/markdown" hidden><button type="button" id="aiImportChooseFile">讀取 MD 檔</button><button id="aiImportParse" class="primary">解析並檢查</button><span id="aiImportStatus" class="drag-hint" role="status"></span></div><div id="aiImportPreview" style="max-height:48vh;overflow:auto;margin-top:12px"></div><div class="modal-actions"><button type="button" class="cancel" id="aiImportCancel">取消</button><button type="button" class="primary" id="aiImportSave" disabled>確認並匯入行程</button></div></section></div>`);
-    const wrap=root.querySelector('#aiImportWrap'),$=selector=>wrap.querySelector(selector);let parsed=[];
-    $('#aiImportCancel').onclick=()=>wrap.remove();wrap.onclick=event=>{if(event.target===wrap)wrap.remove();};
-    const status=message=>{$('#aiImportStatus').textContent=message;};
-    $('#aiImportChooseFile').onclick=()=>$('#aiImportFile').click();
-    $('#aiImportFile').onchange=async()=>{const file=$('#aiImportFile').files?.[0];if(!file)return;try{if(!/\.(?:md|markdown)$/i.test(file.name))throw new Error('請選擇 Markdown（.md）檔案。');const text=(await file.text()).replace(/^\uFEFF/,'');$('#aiImportSource').value=text;parsed=[];$('#aiImportPreview').innerHTML='';$('#aiImportSave').disabled=true;status(`已讀取「${file.name}」，請按「解析並檢查」。`);}catch(error){status(error.message||'無法讀取檔案，請確認檔案格式後重試。');}finally{$('#aiImportFile').value='';}};
-    const renderPreview=()=>{
-      const host=$('#aiImportPreview');
-      if(!parsed.length){host.innerHTML='<p class="empty">尚未解析到包含時間與行程內容的項目。</p>';$('#aiImportSave').disabled=true;return;}
-      host.innerHTML=parsed.map((event,index)=>`<article class="card" style="padding:12px;margin:10px 0"><div class="form-grid"><div class="field"><label>日期 ${event.missingDate?'<span style="color:#c84752">需確認</span>':''}</label><input type="date" data-aiimport="${index}" data-field="date" value="${escapeHtml(event.date)}"></div><div class="field"><label>開始時間 ${event.missingStart?'<span style="color:#c84752">需確認</span>':''}</label><input type="time" data-aiimport="${index}" data-field="start" value="${escapeHtml(event.start)}"></div><div class="field"><label>結束時間 ${event.missingEnd?'<span style="color:#c84752">需補上</span>':''}</label><input type="time" data-aiimport="${index}" data-field="end" value="${escapeHtml(event.end)}"></div><div class="field"><label>分類</label><select data-aiimport="${index}" data-field="category">${Object.keys(categories).map(category=>`<option ${event.category===category?'selected':''}>${escapeHtml(category)}</option>`).join('')}</select></div><div class="field full"><label>行程名稱</label><input data-aiimport="${index}" data-field="title" value="${escapeHtml(event.title)}"></div><div class="field full"><label>地點（可選）</label><input data-aiimport="${index}" data-field="place" value="${escapeHtml(event.place)}"></div><div class="field full"><label>說明（可選）</label><textarea data-aiimport="${index}" data-field="notes" rows="2" placeholder="補充交通、餐點或其他說明">${escapeHtml(event.notes)}</textarea>${event.links.length?`<small>已辨識連結：${event.links.map(url=>`<a href="${escapeHtml(url)}" target="_blank" rel="noopener">${escapeHtml(url)}</a>`).join('、')}</small>`:''}</div></div></article>`).join('');
-      host.querySelectorAll('[data-aiimport]').forEach(input=>input.oninput=input.onchange=()=>{const event=parsed[Number(input.dataset.aiimport)],field=input.dataset.field;event[field]=input.value;event.missingDate=!event.date;event.missingStart=!event.start;event.missingEnd=!event.end;const labelText={date:'日期',start:'開始時間',end:'結束時間'}[field];if(labelText){const missing={date:event.missingDate,start:event.missingStart,end:event.missingEnd}[field];input.closest('.field').querySelector('label').innerHTML=labelText+(missing?' <span style="color:#c84752">'+(field==='end'?'需補上':'需確認')+'</span>':'');}$('#aiImportSave').disabled=false;status('欄位已更新；按「確認並匯入行程」時會再次檢查。');});
-      $('#aiImportSave').disabled=false;
-    };
-    $('#aiImportParse').onclick=()=>{
-      const requestedYear=Number($('#aiImportYear').value);
-      if(!Number.isInteger(requestedYear)||requestedYear<1900||requestedYear>2200){status('請輸入有效年份。');return;}
-      const result=parse($('#aiImportSource').value,requestedYear);parsed=result.events;
-      status(parsed.length?`辨識到 ${parsed.length} 筆行程。紅字欄位需要確認；行程文字和連結會保留。`:'找不到符合格式的行程，請確認每筆項目有時間及「|」分隔符號。');renderPreview();
-    };
-    $('#aiImportSave').onclick=()=>{
-      const errors=[];
-      parsed.forEach((event,index)=>{
-        if(!event.title.trim())errors.push(`第 ${index+1} 筆缺少行程名稱`);
-        const dateMatch=event.date.match(/^(\d{4})-(\d{2})-(\d{2})$/),dateObj=dateMatch?new Date(Number(dateMatch[1]),Number(dateMatch[2])-1,Number(dateMatch[3])):null;
-        if(!dateObj||dateObj.getFullYear()!==Number(dateMatch[1])||dateObj.getMonth()!==Number(dateMatch[2])-1||dateObj.getDate()!==Number(dateMatch[3]))errors.push(`第 ${index+1} 筆日期需要確認`);
-        if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(event.start))errors.push(`第 ${index+1} 筆開始時間需要確認`);
-        if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(event.end))errors.push(`第 ${index+1} 筆結束時間需要補上`);
-        if(event.start&&event.end&&event.start===event.end)errors.push(`第 ${index+1} 筆起訖時間相同`);
-        if(event.start&&event.end&&event.end<event.start&&!(event.start>='18:00'&&event.end<'06:00'))errors.push(`第 ${index+1} 筆結束時間早於開始時間，請確認是否跨午夜`);
-      });
-      if(errors.length){status(errors.slice(0,5).join('；')+(errors.length>5?'…':''));return;}
-      if(!parsed.length){status('請先解析至少一筆行程。');return;}
-      const imported=parsed.map(event=>{
-        let endDate=event.date;
-        if(event.end<event.start&&event.start>='18:00'&&event.end<'06:00'){const next=new Date(event.date+'T00:00:00');next.setDate(next.getDate()+1);endDate=dateValue(next.getFullYear(),next.getMonth()+1,next.getDate());}
-        return{id:crypto.randomUUID(),title:event.title.trim().slice(0,200),date:event.date,endDate,start:event.start,end:event.end,category:categories[event.category]?event.category:'其他',calendarId,timezone,place:event.place.trim().slice(0,200),notes:event.notes.trim().slice(0,2000),links:event.links,repeat:'不重複',interval:1,weekdays:[],reminders:[],reminder:'不提醒',attendees:[],allDay:false};
-      });
-      events.push(...imported);save();wrap.remove();render();toast(`已匯入 ${imported.length} 筆行程`);
-    };
-  }
-  globalThis.AIImportUI={open};
-})();
-</script>
+<body><div id="root"></div><script src="speech-session.js"></script><script src="localization-data.js"></script><script src="localization-core.js"></script><script src="calendar-core.js"></script><script src="vendor/ical.js"></script><script src="calendar-ics.js"></script>
 <script src="booking-client.js"></script><script>
 const $=s=>document.querySelector(s), root=$('#root');
 const DEFAULT_COLORS={工作:'#6c5ce7',個人:'#ff777c',家庭:'#12b8bb',健康:'#70a7f9',旅遊:'#35a86b',其他:'#e4a849'};
@@ -413,8 +317,8 @@ function expandEvents(from,to){return CalendarCore.expand(events,iso(from),iso(t
 function occurrencesOn(date){const d=parse(date);return expandEvents(d,d)}
 function weekNo(date){const d=new Date(Date.UTC(date.getFullYear(),date.getMonth(),date.getDate()));d.setUTCDate(d.getUTCDate()+4-(d.getUTCDay()||7));const y=new Date(Date.UTC(d.getUTCFullYear(),0,1));return Math.ceil((((d-y)/86400000)+1)/7)}
 function lunarLabel(d){return LocalCalendar.settings.lunar?LocalCalendar.lunar(d):''}
-function header(){const w=weekStart(cursor),we=new Date(w);we.setDate(we.getDate()+6);let title=view==='月'?monthLabel(cursor):view==='年'?`${localYear(cursor.getFullYear())} 年`:view==='日'?`${cursor.getMonth()+1} 月 ${cursor.getDate()} 日, ${localYear(cursor.getFullYear())}`:view==='清單'?'即將到來':`${w.getMonth()+1}月 ${w.getDate()}日 — ${we.getMonth()+1}月 ${we.getDate()}日`;let sub=new Intl.DateTimeFormat('zh-TW',{weekday:'long',month:'long',day:'numeric'}).format(today);return `<header class="topbar"><div class="mobile-head"><img src="LifeTempo-Icons/source/LifeTempo-rounded.svg"><b>LifeTempo</b></div><div class="crumb">我的日曆　/　${view}視圖</div><div class="top-actions"><label class="search"><input id="search" value="${esc(query)}" placeholder="搜尋行程…" aria-label="搜尋行程"></label><select id="attendeeFilter" class="tool-row" style="margin:0;padding:6px 8px" aria-label="依參與者篩選"><option value="">所有參與者</option>${[...new Set(events.flatMap(e=>e.attendees||[]))].map(a=>`<option ${attendeeFilter===a?'selected':''}>${esc(a)}</option>`).join('')}</select><button class="icon-btn" id="export" title="匯出 JSON">⇧</button><button class="icon-btn" id="import" title="匯入自己的行事曆（JSON／ICS）">⇩</button><button class="icon-btn" id="icsExport" title="匯出 iCalendar">▣</button><button class="icon-btn" id="theme" title="切換主題">${dark?'☀':'☾'}</button><input hidden id="file" type="file" accept="application/json,.ics,text/calendar"></div></header><section class="hero"><div><div class="eyebrow">YOUR TIME, IN RHYTHM</div><h1>生活節奏</h1><p>${sub}　·　本機行事曆　·　${esc(selectedTz)} <span class="lunar">· 農曆${esc(lunarLabel(today))}</span> <span class="weeknum" style="display:inline">· 第 ${weekNo(today)} 週</span></p></div><span class="hero-actions"><button class="tool-row nlp-btn" id="aiPlanBtn" style="background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%)!important;border-color:#f5576c!important">✨ AI 行程規劃</button><button class="tool-row nlp-btn" id="naturalAdd">✦ 文字／語音新增</button><button class="primary" id="add">＋　新增行程</button></span></section><section class="viewbar"><div class="date-controls"><button id="prev">‹</button><button class="today-btn" id="today">今天</button><button id="next">›</button><span class="date-title">${title}</span></div><div class="view-switch">${['日','週','月','年','清單','待辦'].map(v=>`<button data-view="${v}" class="${v===view?'active':''}">${v}</button>`).join('')}</div></section><div class="tool-row" style="margin-top:-8px"><span class="pill">${esc(calendars.find(c=>c.id===calendarFilter)?.name||'所有行事曆')}</span><button id="clearCalendarFilter">顯示全部行事曆</button></div>`}
-function side(){const first=new Date(cursor.getFullYear(),cursor.getMonth(),1),offset=(first.getDay()-LocalCalendar.settings.weekStart+7)%7,days=new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate(),prevDays=new Date(cursor.getFullYear(),cursor.getMonth(),0).getDate();let cells=[];for(let i=0;i<42;i++){let n=i-offset+1,d,muted=false;if(n<1){d=new Date(cursor.getFullYear(),cursor.getMonth()-1,prevDays+n);muted=true}else if(n>days){d=new Date(cursor.getFullYear(),cursor.getMonth()+1,n-days);muted=true}else d=new Date(cursor.getFullYear(),cursor.getMonth(),n);cells.push(`<button data-mini="${iso(d)}" class="${iso(d)===iso(today)?'today':''} ${iso(d)===iso(cursor)?'selected':''}" style="${muted?'opacity:.42':''}">${d.getDate()}</button>`)}return `<aside class="sidebar"><div class="brand"><img src="LifeTempo-Icons/source/LifeTempo-rounded.svg"><div><strong>LifeTempo</strong><small>生活節奏</small></div></div><button class="new-btn" id="addSide"><span>＋</span>建立新行程</button><nav class="nav"><div class="nav-label">工作區</div><button id="aiImportNav"><span class="icon">⇧</span>AI 行程匯入</button>${[['日曆','▦','週'],['待辦事項','☑','待辦'],['空檔預約','◷','預約'],['共享與權限','♧','共享'],['行事曆設定','⚙','設定']].map(([n,i,v])=>`<button data-goview="${v}" class="${view===v?'active':''}"><span class="icon">${i}</span>${n}</button>`).join('')}</nav><section class="mini-cal"><div class="mini-head"><span>${localYear(cursor.getFullYear())} 年 ${cursor.getMonth()+1} 月</span><span><button id="miniPrev">‹</button><button id="miniNext">›</button></span></div><div class="mini-grid">${localWeekdays().map(d=>`<span>${d}</span>`).join('')}${cells.join('')}</div></section><section><div class="nav-label">我的分類</div><div class="cat-list"><button data-cat="全部" class="cat-filter"><i class="dot" style="background:#b4b7c4"></i>所有行程</button>${Object.entries(COLORS).map(([n,c])=>`<button data-cat="${n}" class="cat-filter"><i class="dot" style="background:${c}"></i>${esc(n)}</button>`).join('')}<button id="manageCats" class="cat-filter">＋ 管理分類</button></div><div class="nav-label" style="margin-top:14px">共享行事曆</div><div class="cat-list">${calendars.map(c=>`<button data-calendar="${c.id}" class="cat-filter"><i class="dot" style="background:${c.id==='personal'?'#969bab':'#12b8bb'}"></i>${esc(c.name)} <small style="margin-left:auto">${permissionLabels[c.permission]}</small></button>`).join('')}<button data-goview="共享" class="cat-filter">＋ 管理共享與權限</button></div></section><div class="side-bottom">本機資料僅在此瀏覽器保存<br>共享權限是本機示範設定</div></aside>`}
+function header(){const w=weekStart(cursor),we=new Date(w);we.setDate(we.getDate()+6);let title=view==='月'?monthLabel(cursor):view==='年'?`${localYear(cursor.getFullYear())} 年`:view==='日'?`${cursor.getMonth()+1} 月 ${cursor.getDate()} 日, ${localYear(cursor.getFullYear())}`:view==='清單'?'即將到來':`${w.getMonth()+1}月 ${w.getDate()}日 — ${we.getMonth()+1}月 ${we.getDate()}日`;let sub=new Intl.DateTimeFormat('zh-TW',{weekday:'long',month:'long',day:'numeric'}).format(today);return `<header class="topbar"><div class="mobile-head"><img src="LifeTempo-Icons/source/LifeTempo-rounded.svg"><b>LifeTempo</b></div><div class="crumb">我的日曆　/　${view}視圖</div><div class="top-actions"><label class="search"><input id="search" value="${esc(query)}" placeholder="搜尋行程…" aria-label="搜尋行程"></label><select id="attendeeFilter" class="tool-row" style="margin:0;padding:6px 8px" aria-label="依參與者篩選"><option value="">所有參與者</option>${[...new Set(events.flatMap(e=>e.attendees||[]))].map(a=>`<option ${attendeeFilter===a?'selected':''}>${esc(a)}</option>`).join('')}</select><button class="icon-btn" id="export" title="匯出 JSON">⇧</button><button class="icon-btn" id="import" title="匯入自己的行事曆（JSON／ICS）">⇩</button><button class="icon-btn" id="icsExport" title="匯出 iCalendar">▣</button><button class="icon-btn" id="theme" title="切換主題">${dark?'☀':'☾'}</button><input hidden id="file" type="file" accept="application/json,.ics,text/calendar"></div></header><section class="hero"><div><div class="eyebrow">YOUR TIME, IN RHYTHM</div><h1>生活節奏</h1><p>${sub}　·　本機行事曆　·　${esc(selectedTz)} <span class="lunar">· 農曆${esc(lunarLabel(today))}</span> <span class="weeknum" style="display:inline">· 第 ${weekNo(today)} 週</span></p></div><span class="hero-actions"><button class="tool-row nlp-btn" id="naturalAdd">✦ 文字／語音新增</button><button class="primary" id="add">＋　新增行程</button></span></section><section class="viewbar"><div class="date-controls"><button id="prev">‹</button><button class="today-btn" id="today">今天</button><button id="next">›</button><span class="date-title">${title}</span></div><div class="view-switch">${['日','週','月','年','清單','待辦'].map(v=>`<button data-view="${v}" class="${v===view?'active':''}">${v}</button>`).join('')}</div></section><div class="tool-row" style="margin-top:-8px"><span class="pill">${esc(calendars.find(c=>c.id===calendarFilter)?.name||'所有行事曆')}</span><button id="clearCalendarFilter">顯示全部行事曆</button></div>`}
+function side(){const first=new Date(cursor.getFullYear(),cursor.getMonth(),1),offset=(first.getDay()-LocalCalendar.settings.weekStart+7)%7,days=new Date(cursor.getFullYear(),cursor.getMonth()+1,0).getDate(),prevDays=new Date(cursor.getFullYear(),cursor.getMonth(),0).getDate();let cells=[];for(let i=0;i<42;i++){let n=i-offset+1,d,muted=false;if(n<1){d=new Date(cursor.getFullYear(),cursor.getMonth()-1,prevDays+n);muted=true}else if(n>days){d=new Date(cursor.getFullYear(),cursor.getMonth()+1,n-days);muted=true}else d=new Date(cursor.getFullYear(),cursor.getMonth(),n);cells.push(`<button data-mini="${iso(d)}" class="${iso(d)===iso(today)?'today':''} ${iso(d)===iso(cursor)?'selected':''}" style="${muted?'opacity:.42':''}">${d.getDate()}</button>`)}return `<aside class="sidebar"><div class="brand"><img src="LifeTempo-Icons/source/LifeTempo-rounded.svg"><div><strong>LifeTempo</strong><small>生活節奏</small></div></div><button class="new-btn" id="addSide"><span>＋</span>建立新行程</button><nav class="nav"><div class="nav-label">工作區</div>${[['日曆','▦','週'],['待辦事項','☑','待辦'],['空檔預約','◷','預約'],['共享與權限','♧','共享'],['行事曆設定','⚙','設定']].map(([n,i,v])=>`<button data-goview="${v}" class="${view===v?'active':''}"><span class="icon">${i}</span>${n}</button>`).join('')}</nav><section class="mini-cal"><div class="mini-head"><span>${localYear(cursor.getFullYear())} 年 ${cursor.getMonth()+1} 月</span><span><button id="miniPrev">‹</button><button id="miniNext">›</button></span></div><div class="mini-grid">${localWeekdays().map(d=>`<span>${d}</span>`).join('')}${cells.join('')}</div></section><section><div class="nav-label">我的分類</div><div class="cat-list"><button data-cat="全部" class="cat-filter"><i class="dot" style="background:#b4b7c4"></i>所有行程</button>${Object.entries(COLORS).map(([n,c])=>`<button data-cat="${n}" class="cat-filter"><i class="dot" style="background:${c}"></i>${esc(n)}</button>`).join('')}<button id="manageCats" class="cat-filter">＋ 管理分類</button></div><div class="nav-label" style="margin-top:14px">共享行事曆</div><div class="cat-list">${calendars.map(c=>`<button data-calendar="${c.id}" class="cat-filter"><i class="dot" style="background:${c.id==='personal'?'#969bab':'#12b8bb'}"></i>${esc(c.name)} <small style="margin-left:auto">${permissionLabels[c.permission]}</small></button>`).join('')}<button data-goview="共享" class="cat-filter">＋ 管理共享與權限</button></div></section><div class="side-bottom">本機資料僅在此瀏覽器保存<br>共享權限是本機示範設定</div></aside>`}
 function dayEventBoxes(list,maxCols=3){
   const boxes=list.map(e=>{let [h,m]=(e.start||'09:00').split(':').map(Number),[eh,em]=(e.end||'10:00').split(':').map(Number),top=e.allDay?2:h*57+m/60*57,height=e.allDay?30:Math.max(35,((eh*60+em-h*60-m)/60)*57);return{e,top,height,col:0,cols:1}});
   const extra=[];let group=[],groupEnd=0,colEnds=[],seq=0;
@@ -469,465 +373,7 @@ function parseNaturalTime(input){
   return {start:String(Math.floor(start/60)).padStart(2,'0')+':'+String(start%60).padStart(2,'0'),endMinutes:end,text};
 }
 function mergeSpeechFinal(existing,raw){const value=String(raw||'').trim();if(!value)return existing;const norm=s=>String(s||'').replace(/[\s，,。；;！？!?、.]/g,'').toLowerCase(),prior=norm(existing),next=norm(value);if(!next)return existing;if(next.length>=6&&prior.slice(-600).includes(next))return existing;let overlap=0;for(let n=Math.min(prior.length,next.length);n>=4;n--){if(prior.slice(-n)===next.slice(0,n)){overlap=n;break}}if(overlap>=next.length)return existing;let addition=value;if(overlap){let seen=0,cut=0;for(;cut<value.length&&seen<overlap;cut++){if(!/[\s，,。；;！？!?、.]/.test(value[cut]))seen++}addition=value.slice(cut).replace(/^[\s，,。；;！？!?、.]+/,'')}return addition?existing+(existing?'，':'')+addition:existing}function parseNaturalLanguage(input){let text=String(input||'').trim().replace(/[０-９]/g,c=>String(c.charCodeAt(0)-65296)),date=new Date(today),time='09:00',attendees=[],place='',notes='';text=text.replace(/今晚/,'今天晚上').replace(/明晚/,'明天晚上').replace(/今早/,'今天早上').replace(/明早/,'明天早上').replace(/今天下午/,'今天下午').replace(/大後天/,'後天');const dateMatchers=[[/後天/,(d)=>d.setDate(d.getDate()+2)],[/明天/,(d)=>d.setDate(d.getDate()+1)],[/今天/,(d)=>d.setDate(d.getDate())]];for(const [re,fn] of dateMatchers){if(re.test(text)){text=text.replace(re,' ');fn(date);break}}const isoMatch=text.match(/(20\d{2})[-/.年](\d{1,2})[-/.月](\d{1,2})日?/);if(isoMatch){date=new Date(+isoMatch[1],+isoMatch[2]-1,+isoMatch[3]);text=text.replace(isoMatch[0],' ')}else{const md=text.match(/(\d{1,2})月(\d{1,2})日/);if(md){date=new Date(today.getFullYear(),+md[1]-1,+md[2]);text=text.replace(md[0],' ')}}const weekday=text.match(/下(?:週|周)([一二三四五六日天])/);if(weekday){const idx='日一二三四五六'.indexOf(weekday[1]==='天'?'日':weekday[1]);date=weekStart(today);date.setDate(date.getDate()+7+(idx-LocalCalendar.settings.weekStart+7)%7);text=text.replace(weekday[0],' ')}const clock=parseNaturalTime(text);time=clock.start;text=clock.text;const person=text.match(/(?:和|與|跟)\s*([A-Za-z][\w.-]*|[\u4e00-\u9fff]{2,4})(?=\s|$|[，,。；;])/);if(person){attendees=[person[1]];text=text.replace(person[0],' ')}const loc=text.match(/在\s*([^，,。；;]+?)(?=(慢跑|跑步|散步|開會|討論|會議|吃飯|喝咖啡|健身|上課|看診|約談|領包裹|取包裹|$))/);if(loc){place=loc[1].trim();text=text.replace(loc[0],' ')}text=text.replace(/^[\s，,。；;、]+/,'');for(let i=0;i<8;i++){const before=text;text=text.replace(/^(?:請幫我|我想要|幫我|替我|提醒我|麻煩|請|我要|想要|需要(?!的)|要(?!求|點|的|不)|想(?!法)|記得|我|去|前往)[\s，,。；;、]*/,'');if(text===before)break;}text=text.replace(/[，,。；;]/g,' ').replace(/\s+/g,' ').trim();text=text.replace(/^(?:請|麻煩|幫我|替我|提醒我|安排|新增|建立|預約|排定|排|我要|我想要|想要|記得|我|去|前往)+/,'').replace(/(?:幫我|替我|麻煩|安排我|提醒我|新增|建立|預約)(?=.{0,12}(?:開會|會議|吃飯|喝咖啡|健身|上課|看診|慢跑|跑步|散步|運動|工作))/g,'').replace(/(?:一下|吧|好嗎|可以嗎|行程)$/,'').trim();if(!text)text='新行程';const endMin=clock.endMinutes;return{title:text,date:iso(date),start:time,end:`${pad(Math.floor(endMin/60)%24)}:${pad(endMin%60)}`,category:'工作',place,notes,attendees,repeat:'不重複',reminders:[],allDay:false}}function openNaturalInput(){root.insertAdjacentHTML('beforeend',`<div class="modal-wrap" id="nlpWrap"><section class="modal"><h2>自然語言快速新增</h2><p class="drag-hint">例如：「明天下午三點半和 Alex 在體育場慢跑」</p><textarea id="nlpText" style="width:100%;min-height:88px;border:1px solid var(--line);border-radius:8px;padding:10px;font:13px inherit" placeholder="描述你的行程…"></textarea><div class="tool-row" style="margin-top:10px"><button type="button" id="voiceInput">🎙 開始語音輸入</button><button type="button" id="parseNlp" class="primary">解析文字</button></div><p id="nlpVoiceStatus" class="drag-hint" role="status" aria-live="polite"></p><div id="nlpPreview" class="drag-hint"></div><div class="modal-actions"><button class="cancel" id="nlpCancel">取消</button><button class="primary" id="nlpContinue" disabled>確認並編輯行程</button></div></section></div>`);let parsed=null,rec=null,finalText='',voiceActive=false,sessionBase='';const voice=$('#voiceInput'),voiceStatus=$('#nlpVoiceStatus');const appendFinal=raw=>{finalText=mergeSpeechFinal(finalText,raw)};const setVoiceActive=active=>{voiceActive=active;voice.textContent=active?'■ 停止語音輸入':'🎙 開始語音輸入'};$('#nlpCancel').onclick=()=>{voiceActive=false;if(rec)rec.stop();$('#nlpWrap').remove()};$('#parseNlp').onclick=()=>{const value=$('#nlpText').value;if(!value.trim()){toast('請先輸入行程描述');return}parsed=parseNaturalLanguage(value);$('#nlpPreview').innerHTML=`<b>解析結果</b><br>標題：${esc(parsed.title)}<br>日期：${parsed.date}<br>時間：${parsed.start}–${parsed.end}（24 小時制；${formatTime(parsed.start)}–${formatTime(parsed.end)}）<br>地點：${esc(parsed.place||'未指定')}<br>參與者：${esc(parsed.attendees.join('、')||'未指定')}`;$('#nlpContinue').disabled=false};$('#nlpContinue').onclick=()=>{if(!parsed)return;voiceActive=false;if(rec)rec.stop();$('#nlpWrap').remove();openModal(null,parsed)};voice.onclick=()=>{if(voiceActive){voiceActive=false;if(rec)rec.stop();return}const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){voiceStatus.textContent='此瀏覽器不支援語音辨識，請直接輸入文字。';return}try{voiceActive=true;finalText=$('#nlpText').value.trim();setVoiceActive(true);voiceStatus.textContent='正在聆聽；可長時間說話或停頓，按「停止語音輸入」後再解析。';const startRecognition=()=>{if(!voiceActive)return;sessionBase=finalText;const current=new SR();rec=current;current.lang='zh-TW';current.continuous=true;current.interimResults=true;current.onresult=e=>{let sessionFinal='',interim='';for(let i=0;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)sessionFinal+=(sessionFinal?'，':'')+t;else interim+=t}finalText=mergeSpeechFinal(sessionBase,sessionFinal);$('#nlpText').value=finalText+(interim?((finalText?'，':'')+interim):'');voiceStatus.textContent=interim?'辨識中：'+interim:'正在聆聽；已辨識內容會保留。'};current.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){voiceActive=false;setVoiceActive(false);voiceStatus.textContent=e.error==='audio-capture'?'無法取得麥克風，請檢查系統設定。':'請允許麥克風權限後重試。'}else{voiceActive=false;setVoiceActive(false);voiceStatus.textContent='語音辨識中止；已保留目前文字。Windows 也可點選文字欄後按 Win + H 輸入。'}};current.onend=()=>{if(rec!==current)return;rec=null;if(voiceActive){voiceStatus.textContent='語音辨識短暫中止，正在重新啟動；已辨識內容會保留。';setTimeout(startRecognition,350);return}setVoiceActive(false);if($('#nlpText').value.trim()){voiceStatus.textContent='語音輸入已停止，可檢查內容並解析。';$('#parseNlp').click()}else voiceStatus.textContent='沒有辨識到語音，請重試或直接輸入文字。Windows 也可點選文字欄後按 Win + H 輸入。'};current.start()};startRecognition()}catch{voiceActive=false;rec=null;setVoiceActive(false);voiceStatus.textContent='無法啟動語音辨識，請重試或直接輸入文字。'}}}
-const CUSTOM_ENDPOINTS=[{name:'OpenAI',url:'https://api.openai.com/v1/chat/completions'},{name:'OpenRouter',url:'https://openrouter.ai/api/v1/chat/completions'},{name:'DeepSeek',url:'https://api.deepseek.com/chat/completions'},{name:'Groq',url:'https://api.groq.com/openai/v1/chat/completions'},{name:'Mistral',url:'https://api.mistral.ai/v1/chat/completions'},{name:'Together AI',url:'https://api.together.xyz/v1/chat/completions'},{name:'xAI Grok',url:'https://api.x.ai/v1/chat/completions'},{name:'Perplexity',url:'https://api.perplexity.ai/chat/completions'},{name:'Moonshot Kimi',url:'https://api.moonshot.cn/v1/chat/completions'},{name:'SiliconFlow',url:'https://api.siliconflow.cn/v1/chat/completions'},{name:'Ollama（本機）',url:'http://localhost:11434/v1/chat/completions'},{name:'LM Studio（本機）',url:'http://localhost:1234/v1/chat/completions'}];
-const AI_PROVIDERS=[{value:'browser',label:'瀏覽器內建 AI（免 API Key）',models:[]},{value:'gemini',label:'Google Gemini',models:[{id:'gemini-1.5-flash-latest',name:'Gemini 1.5 Flash（免費）'},{id:'gemini-2.0-flash-exp',name:'Gemini 2.0 Flash 實驗版'}]},{value:'openai',label:'OpenAI',models:[{id:'gpt-4o-mini',name:'GPT-4o mini'},{id:'gpt-4o',name:'GPT-4o'},{id:'gpt-4-turbo',name:'GPT-4 Turbo'}]},{value:'anthropic',label:'Anthropic Claude',models:[{id:'claude-3-haiku-20240307',name:'Claude 3 Haiku'},{id:'claude-3-5-sonnet-20241022',name:'Claude 3.5 Sonnet'}]},{value:'openrouter',label:'OpenRouter',models:[{id:'google/gemini-flash-1.5',name:'Gemini Flash 1.5（免費）'},{id:'openai/gpt-4o-mini',name:'GPT-4o mini'},{id:'anthropic/claude-3-haiku',name:'Claude 3 Haiku'}]},{value:'deepseek',label:'DeepSeek',models:[{id:'deepseek-chat',name:'DeepSeek Chat（免費）'},{id:'deepseek-coder',name:'DeepSeek Coder'}]},{value:'groq',label:'Groq',models:[{id:'llama-3.3-70b-versatile',name:'Llama 3.3 70B（免費）'},{id:'mixtral-8x7b-32768',name:'Mixtral 8x7B（免費）'}]},{value:'cohere',label:'Cohere',models:[{id:'command-r-plus',name:'Command R+'},{id:'command',name:'Command'}]},{value:'mistral',label:'Mistral AI',models:[{id:'mistral-small-latest',name:'Mistral Small'},{id:'mistral-medium-latest',name:'Mistral Medium'},{id:'mistral-large-latest',name:'Mistral Large'}]},{value:'together',label:'Together AI',models:[{id:'meta-llama/Llama-3.3-70B-Instruct-Turbo',name:'Llama 3.3 70B'},{id:'mistralai/Mixtral-8x7B-Instruct-v0.1',name:'Mixtral 8x7B'}]},{value:'custom',label:'自訂（其他 AI 服務）',models:[]}];
-function settingsView(){const zones=['Asia/Taipei','Asia/Tokyo','Asia/Shanghai','Asia/Singapore','Europe/London','Europe/Paris','America/Los_Angeles','America/New_York','UTC'];const aiKeys=JSON.parse(localStorage.getItem('lifetempo.aiKeys')||'{}');const selectedProvider=aiKeys.provider||'browser';const selectedModel=aiKeys.model||'';const providers=AI_PROVIDERS;const currentProvider=providers.find(p=>p.value===selectedProvider)||providers[0];return `<section class="card agenda"><h3>顯示與地區</h3><div class="field"><label>行事曆時區</label><div class="choice-grid">${zones.map(z=>`<button type="button" class="choice-btn ${selectedTz===z?'selected':''}" data-zone="${z}">${z}</button>`).join('')}</div><small>切換時區會換算日／週／月／年／清單行程；編輯時使用行程原始時區。全天行程不換日。</small></div><p>下方可設定官方假日、農曆、節氣、每週起始日、年份格式與城市天氣。</p><h3>顯示適配</h3><div class="field"><label class="choice-btn"><input type="checkbox" id="autoAdjust" ${!localStorage.getItem('lifetempo.fontSize')?'checked':''}> 自動根據螢幕大小調整字體</label></div><small>啟用後，應用程式會根據裝置螢幕寬度自動調整字體大小，提供最佳閱讀體驗。關閉後可手動選擇字體大小。</small><h3>字體大小</h3><div class="choice-grid"><button type="button" class="choice-btn ${fontSize==='85'?'selected':''}" data-fontsize="85">小 (85%)</button><button type="button" class="choice-btn ${fontSize==='100'?'selected':''}" data-fontsize="100">標準 (100%)</button><button type="button" class="choice-btn ${fontSize==='115'?'selected':''}" data-fontsize="115">大 (115%)</button><button type="button" class="choice-btn ${fontSize==='130'?'selected':''}" data-fontsize="130">特大 (130%)</button></div><p class="drag-hint">調整字體大小以改善閱讀體驗，適合視力不佳的使用者。</p><div id="aiSettingsSection"><h3>AI 設定</h3><p class="drag-hint">預設使用瀏覽器內建 AI，不需 API Key；須瀏覽器與裝置支援。首次使用可能需要下載模型。也可選擇其他 AI 服務並設定金鑰。</p><div class="field"><label>選擇 AI 供應商</label><select id="aiProviderSelect" class="ai-select">${providers.map(p=>`<option value="${p.value}" ${selectedProvider===p.value?'selected':''}>${p.label}</option>`).join('')}</select></div><div class="field" id="modelField" style="display:${selectedProvider!=='custom'&&selectedProvider!=='browser'?'block':'none'}"><label>選擇模型</label><input id="aiModelSelect" list="aiModelOptions" value="${esc(selectedModel||currentProvider.models[0]?.id||'')}" placeholder="輸入供應商提供的模型 ID"><datalist id="aiModelOptions">${currentProvider.models.map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</datalist><small>可選擇建議模型，或輸入供應商帳號可用的模型 ID。</small></div><div class="field" id="aiKeyField" style="display:${selectedProvider==='browser'?'none':'block'}"><label>API Key</label><input id="aiKeyInput" type="password" value="${esc(aiKeys.key||'')}" placeholder="輸入 API Key"></div><div class="field" id="customProviderField" style="display:${selectedProvider==='custom'?'block':'none'}"><label>AI 供應商名稱</label><input id="customProviderName" type="text" list="customProviderList" autocomplete="off" value="${esc(aiKeys.providerName||'')}" placeholder="輸入或選擇，例如：OpenRouter、DeepSeek"><datalist id="customProviderList">${CUSTOM_ENDPOINTS.map(p=>`<option value="${p.name}"></option>`).join('')}</datalist><label style="margin-top:8px">API 端點 URL</label><input id="customEndpoint" type="text" value="${esc(aiKeys.endpoint||'')}" placeholder="例如：https://api.example.com/v1/chat/completions"></div><div class="field" id="customModelField" style="display:${selectedProvider==='custom'?'block':'none'}"><label>模型名稱</label><input id="customModel" type="text" value="${esc(aiKeys.model||'')}" placeholder="例如：gpt-4"></div><button id="saveAiKeys" class="primary">儲存 AI 設定</button></div><h3>通知</h3><p>本機提醒需要保持頁面開啟；瀏覽器背景推播與 Email 需要通知服務。</p><button id="enableNotifications" class="tool-row">啟用瀏覽器通知</button><p id="notifyStatus" class="drag-hint">${'Notification' in window?`通知權限：${Notification.permission}`:'此瀏覽器不支援通知'}</p><h3>時間格式</h3><div class="choice-grid"><button type="button" class="choice-btn ${clockFormat==='12'?'selected':''}" data-clock="12">12 小時制</button><button type="button" class="choice-btn ${clockFormat==='24'?'selected':''}" data-clock="24">24 小時制</button></div><p class="drag-hint">只變更時間顯示，已儲存的行程時間不會改動。</p><h3>主題</h3><button id="systemTheme" class="tool-row">跟隨系統</button><button id="themeSetting" class="tool-row">${dark?'切換淺色':'切換深色'}</button></section>`}
-function openAIImport(){const calendarId=calendarFilter||'personal';AIImportUI.open({root,escapeHtml:esc,events,save,render,toast,calendarId,timezone:selectedTz,categories:COLORS,permission:permissionFor({calendarId})});}
-document.addEventListener('click',event=>{if(!event.target.closest?.('#aiImportNav'))return;event.preventDefault();openAIImport();});
-let aiPlanState = { events: [], generating: false, summary: '', mode: '', provider:'', model:'', freeTier:false, aiStatus: null };
-function openAIPlan(){
-  const tomorrow = new Date(today); tomorrow.setDate(tomorrow.getDate()+1);
-  const day3 = new Date(today); day3.setDate(day3.getDate()+3);
-  const mobileApp = !!window.LifeTempoWidget || location.hostname === 'appassets.androidplatform.net' || !!window.matchMedia?.('(max-width:650px)').matches;
-  const defaultStart=iso(tomorrow),defaultEnd=iso(day3),defaultCategory=Object.keys(COLORS)[0]||'';
-  const aiKeys = JSON.parse(localStorage.getItem('lifetempo.aiKeys')||'{}');
-  const defaultProvider=getDefaultAIProvider();
-  const selectedProvider = aiKeys.provider||defaultProvider;
-  const providerConfig = AI_PROVIDERS.find(p => p.value === selectedProvider);
-  const selectedModel = aiKeys.model || providerConfig?.models[0]?.id || '';
-  aiPlanState = { events: [], generating: false, summary: '', mode: '', provider:'', model:'', freeTier:false, aiStatus: null };
-  root.insertAdjacentHTML('beforeend', `<div class="modal-wrap" id="aiPlanWrap"><section class="modal" id="aiPlanModal" style="width:min(760px,100%);max-height:94vh;overflow:auto"><h2 style="display:flex;align-items:center;gap:10px">✨ AI 行程規劃<span class="pill" id="aiPlanBadge" style="margin-left:auto;display:none">規劃中…</span></h2>
-  <div id="aiPlanStep1">
-  <div class="card" id="aiProviderCard" style="background:linear-gradient(135deg,#667eea15 0%,#764ba215 100%);border-color:#667eea33;padding:14px 16px;margin-bottom:14px">
-    <div style="font-weight:600">🤖 目前使用：${esc(providerConfig?.label || selectedProvider)}</div>
-    <p style="margin:6px 0">模型：${esc(selectedProvider==='browser'?'由瀏覽器管理':selectedModel || '尚未設定')}</p>
-    <p class="drag-hint" style="margin:6px 0">瀏覽器內建 AI 不需金鑰；其他 AI、模型與 API Key 可在「行事曆設定」中設定。</p>
-    <button type="button" id="aiOpenSettings" class="tool-row">前往行事曆設定</button>
-  </div>
-  <p class="drag-hint">告訴 AI 你想安排什麼，例如「下週一到週三安排台北出差行程，包含兩場客戶會議、交通時間與休息」或「規劃一個三天兩夜的台南美食小旅行」。</p>
-  <div class="form-grid">
-  <div class="field full"><label>行程需求描述（選填）</label><textarea id="aiPrompt" style="min-height:96px" placeholder="例如：下週四和週五兩天，幫我排台北工作行程，上午專注工作，下午兩場會議，晚上運動半小時…"></textarea><div class="tool-row"><button type="button" id="aiVoice">🎙 語音輸入</button><button type="button" id="aiParse">解析並套用欄位</button></div><small id="aiParseStatus" role="status" aria-live="polite">可輸入描述，或設定日期、地點與分類；描述完成後也可自動解析並套用欄位。</small><small id="aiVoiceStatus" role="status" aria-live="polite"></small></div>
-  <div class="field"><label>起始日期</label><input id="aiStart" type="date" value="${defaultStart}"></div>
-  <div class="field"><label>結束日期</label><input id="aiEnd" type="date" value="${defaultEnd}"></div>
-  <div class="field"><label>主要地點（選填）</label><input id="aiLocation" placeholder="例如：台北、台中、高雄"></div>
-  <div class="field"><label>主題分類</label><select id="aiCategory">${Object.keys(COLORS).map(c=>`<option>${esc(c)}</option>`).join('')}</select></div>
-  <div class="field full"><label class="choice-grid" style="margin:0"><label class="choice-btn"><input type="checkbox" id="aiAvoidBusy" checked style="width:auto"> 避開行事曆已有的忙碌時段</label></label></div>
-  </div>
-  <div class="tool-row" style="margin-top:14px">
-  <button class="primary" id="aiGenerate" style="background:linear-gradient(135deg,#f093fb 0%,#f5576c 100%);border-color:#f5576c">🚀 開始規劃行程</button>
-  <button type="button" id="aiStop" hidden>停止規劃</button>
-  <p id="aiStatusTip" role="status" aria-live="polite" tabindex="-1" style="flex-basis:100%;margin:0;padding:12px;border:1px solid var(--line);border-radius:8px;line-height:1.7">AI 會依需求建議具體行程；請先在行事曆設定儲存有效的 AI 設定。</p>
-  <details id="aiDiagnostics" hidden style="flex-basis:100%"><summary>AI 回應診斷</summary><p class="drag-hint">僅保留於本次頁面，可能包含你的行程內容。日期與時間通過檢查前不會加入行事曆。</p><pre id="aiDiagnosticText" style="white-space:pre-wrap;max-height:220px;overflow:auto"></pre></details>
-  <button id="aiQuickBiz" class="tool-row">⚡ 快速範本：工作天</button>
-  <button id="aiQuickTrip" class="tool-row">🌴 快速範本：旅行</button>
-  </div>
-
-  </div>
-  <div id="aiPlanStep2" style="display:none"><p id="aiPlanWarning" class="drag-hint" role="status"></p>
-  <div id="aiSummary" class="card agenda" style="background:linear-gradient(135deg,#f093fb15 0%,#f5576c15 100%);border-color:#f5576c33;padding:14px 18px;margin-bottom:14px"></div>
-  <div class="tool-row" style="margin-bottom:10px">
-  <span class="pill" id="aiModePill"></span>
-  <button id="aiRegen" class="tool-row">🔄 重新規劃</button>
-  <button id="aiEditPrompt" class="tool-row">✏️ 修改需求</button>
-  <button type="button" id="aiExportForMobile" class="tool-row" style="${mobileApp?'display:none':''}">匯出規劃給手機</button>
-  <button id="aiAddOne" class="tool-row">＋ 新增一行程</button>
-  </div>
-  <div id="aiPlanList" style="max-height:55vh;overflow:auto;padding-right:4px"></div>
-  <div class="modal-actions" style="margin-top:16px"><button class="cancel" id="aiCancel">取消</button><span><button id="aiBack" class="tool-row" style="margin-right:8px">返回修改</button><button class="primary" id="aiConfirm" disabled style="background:linear-gradient(135deg,#6c5ce7 0%,#a29bfe 100%)">✅ 確認並加入 ${calendars.find(c=>c.id===(calendarFilter||'personal'))?.name||'行事曆'}</button></span></div>
-  </div>
-  </section></div>`);
-
-  const $ai = s => document.querySelector('#aiPlanWrap '+s);
-  let recognition = null, lastParsedPrompt = '', generationController=null;
-  const close = () => { generationController?.abort(); recognition?.abort(); recognition=null; $('#aiPlanWrap')?.remove(); };
-  $ai('#aiStop').onclick=()=>{generationController?.abort();};
-
-  if(selectedProvider==='browser') $ai('#aiStatusTip').textContent='使用瀏覽器內建 AI，免 API Key。首次使用可能下載模型；不支援時可前往設定選擇其他服務。';
-  else if(location.protocol==='file:') $ai('#aiStatusTip').textContent='目前為檔案模式，無法連線 AI。請使用「啟動 LifeTempo.cmd」啟動服務，並在開啟的網頁中設定 AI。';
-  $ai('#aiCancel').onclick = close;
-  document.getElementById('aiPlanWrap').onclick = e => { if(e.target.id==='aiPlanWrap') close(); };
-
-  $ai('#aiOpenSettings').onclick = () => {
-    close();
-    view = '設定';
-    render();
-    $('#aiProviderSelect')?.focus();
-  };
-
-  const parseRequest = () => {
-    const text = $ai('#aiPrompt').value.trim();
-    if(text === lastParsedPrompt) return;
-    lastParsedPrompt = text;
-    const parsed = AIRequest.parse(text, new Date(), $ai('#aiStart').value || iso(tomorrow));
-    const fields = [['startDate','aiStart','起始日期'],['endDate','aiEnd','結束日期'],['location','aiLocation','主要地點'],['category','aiCategory','主題分類']];
-    const changes=[];
-    for(const [key,id,label] of fields) {
-      if(!parsed[key] || key==='category' && !COLORS[parsed[key]]) continue;
-      $ai('#'+id).value=parsed[key];
-      changes.push(label+'：'+parsed[key]);
-    }
-    $ai('#aiParseStatus').textContent=changes.length ? '已套用 '+changes.join('；')+'。可手動修改。' : '未辨識到日期、地點或分類，請確認下方欄位；完整描述仍會送交規劃。';
-  };
-  $ai('#aiPrompt').onchange = parseRequest;
-  $ai('#aiParse').onclick = () => { lastParsedPrompt=''; parseRequest(); };
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(!SR) {
-    $ai('#aiVoice').disabled=true;
-    $ai('#aiVoiceStatus').textContent='此瀏覽器不支援語音辨識，請直接輸入文字。';
-  }
-  $ai('#aiVoice').onclick = () => {
-    if(recognition) { recognition.stop(); return; }
-    const rec=new (LifeTempoSpeech.wrap(SR))(); recognition=rec;
-    const voiceBase=$ai('#aiPrompt').value;
-    rec.lang='zh-TW'; rec.continuous=true; rec.interimResults=true;
-    $ai('#aiVoice').textContent='■ 停止語音輸入';
-    $ai('#aiVoice').setAttribute('aria-pressed','true');
-    $ai('#aiVoiceStatus').textContent='正在聆聽，請說出行程需求…';
-    rec.onresult = e => {
-      if(!$ai('#aiPrompt') || recognition!==rec) return;
-      let final='', interim='';
-      // Results are a session snapshot; mobile engines may replay or revise finals.
-      for(let i=0;i<e.results.length;i++) {
-        if(e.results[i].isFinal) final+=e.results[i][0].transcript;
-        else interim+=e.results[i][0].transcript;
-      }
-      if(final) {
-        const input=$ai('#aiPrompt'), value=voiceBase+(voiceBase?'，':'')+final;
-        if(input.value!==value) { input.value=value; parseRequest(); }
-      }
-      $ai('#aiVoiceStatus').textContent=interim || '正在聆聽，完成後請按停止。';
-    };
-    rec.onerror = e => {
-      if(!$ai('#aiVoiceStatus')) return;
-      if(e.error==='no-speech') { $ai('#aiVoiceStatus').textContent='沒有聽到語音，仍在聆聽；請繼續說話或按停止。'; return; }
-      $ai('#aiVoiceStatus').textContent=LifeTempoSpeech.errorMessage(e.error);
-    };
-    rec.onend = () => {
-      if(recognition!==rec) return;
-      recognition=null;
-      if(!$ai('#aiVoice')) return;
-      $ai('#aiVoice').textContent='🎙 語音輸入';
-      $ai('#aiVoice').setAttribute('aria-pressed','false');
-      if($ai('#aiVoiceStatus').textContent.startsWith('正在') || $ai('#aiVoiceStatus').textContent=== '') $ai('#aiVoiceStatus').textContent='語音輸入已結束，可繼續編輯描述。';
-    };
-    try { rec.start(); } catch { rec.onerror({error:'not-allowed'}); rec.onend(); }
-  };
-
-  $ai('#aiQuickBiz').onclick = () => {
-    $ai('#aiPrompt').value = '三天工作行程，每天 09:00-12:00 深度工作、14:00-15:30 會議、16:00-17:30 處理信件、中午一小時休息、晚上 18:30-19:30 運動半小時以上';
-    parseRequest();
-  };
-  $ai('#aiQuickTrip').onclick = () => {
-    $ai('#aiPrompt').value = '三天兩夜台南旅行，排滿當地美食小吃、古蹟和景點，早上八點起床、晚上十點前回飯店休息，中午留一小時午睡';
-    parseRequest();
-  };
-
-  const renderPlan = () => {
-    const list = $ai('#aiPlanList');
-    if(!aiPlanState.events.length) {
-      list.innerHTML = '<p class="empty">尚未產生行程</p>';
-      $ai('#aiConfirm').disabled = true;
-      return;
-    }
-    const grouped = {};
-    for(const ev of aiPlanState.events) (grouped[ev.date] = grouped[ev.date] || []).push(ev);
-    const dates = Object.keys(grouped).sort();
-    list.innerHTML = dates.map(d => {
-      const items = grouped[d].sort((a,b)=>a.start.localeCompare(b.start));
-      const dateObj = parse(d);
-      return `<div class="agenda-day" style="grid-template-columns:105px 1fr;gap:12px;padding:14px 0;border-bottom:1px solid var(--line)">
-      <div class="agenda-date" style="font-size:12px">${dateObj.getMonth()+1}月 ${dateObj.getDate()}日<small>週${dayNames[dateObj.getDay()]}<br>${esc(lunarLabel(dateObj)||'')}</small></div>
-      <div class="agenda-items" style="gap:6px">
-      ${items.map(ev=>`<div class="agenda-item ai-item" data-aiidx="${aiPlanState.events.indexOf(ev)}" style="padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:var(--teal)08;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center">
-      <i class="dot" style="background:${COLORS[ev.category]||COLORS.其他};width:10px;height:10px"></i>
-      <span style="min-width:0"><b style="font-size:12px;display:block;margin-bottom:2px">${esc(ev.title)}</b><small style="color:var(--muted);font-size:10px">${ev.allDay?'全天':formatTime(ev.start)+'–'+formatTime(ev.end)}${ev.place?' · '+esc(ev.place):''}${ev.notes?' · '+esc(ev.notes).slice(0,40):''}</small></span>
-      <span style="display:flex;gap:4px">
-      <button class="icon-btn" data-aideit="${aiPlanState.events.indexOf(ev)}" title="編輯" style="width:28px;height:28px;font-size:12px">✎</button>
-      <button class="icon-btn" data-aidel="${aiPlanState.events.indexOf(ev)}" title="刪除" style="width:28px;height:28px;font-size:12px;background:#fff0f0;color:#c84752;border-color:#f2c5c8">×</button>
-      </span></div>`).join('')}
-      </div></div>`;
-    }).join('');
-    list.querySelectorAll('[data-aidel]').forEach(b=>b.onclick=()=>{
-      aiPlanState.events.splice(Number(b.dataset.aidel),1); renderPlan();
-    });
-    list.querySelectorAll('[data-aideit]').forEach(b=>b.onclick=()=>{
-      const idx = Number(b.dataset.aideit);
-      editAIEvent(idx);
-    });
-    $ai('#aiConfirm').disabled = false;
-    $ai('#aiModePill').textContent = aiPlanState.mode==='llm' ? '🤖 '+aiPlanState.provider+' · '+aiPlanState.model : '📋 範本規劃（非 AI 生成）';
-    $ai('#aiSummary').textContent = aiPlanState.summary || 'AI 已為您規劃行程，請在下方確認或調整。';
-  };
-
-  const editAIEvent = (idx) => {
-    const ev = aiPlanState.events[idx]; if(!ev) return;
-    openModal(ev, { repeat:'不重複', reminders:[], links:[] });
-    const submit = document.getElementById('form').onsubmit.bind(document.getElementById('form'));
-    document.getElementById('form').onsubmit = e => {
-      e.preventDefault();
-      const f = new FormData(e.target);
-      const updated = {
-        ...ev,
-        title: f.get('title').trim(),
-        date: f.get('date'),
-        endDate: f.has('allDay') ? CalendarCore.addDays(f.get('endDate'),1) : f.get('endDate'),
-        start: f.get('start'),
-        end: f.get('end'),
-        category: f.get('category')==='__new'?ev.category:f.get('category'),
-        place: f.get('place').trim(),
-        notes: f.get('notes').trim(),
-        allDay: f.has('allDay'),
-        attendees: f.get('attendees').split(',').map(s=>s.trim()).filter(Boolean),
-        links: f.get('links').split('\n').map(s=>s.trim()).filter(Boolean)
-      };
-      if(updated.allDay ? updated.endDate<=updated.date : updated.endDate+'T'+updated.end<=updated.date+'T'+updated.start) { toast('結束時間必須晚於開始時間，跨日請調整結束日期'); return; }
-      aiPlanState.events[idx] = updated;
-      $('#wrap').remove();
-      renderPlan();
-    };
-    if($('#delete')) $('#delete').onclick = () => {
-      aiPlanState.events.splice(idx,1);
-      $('#wrap').remove();
-      renderPlan();
-    };
-  };
-
-  $ai('#aiAddOne').onclick = () => {
-    const ev = { id:'new', title:'新行程', date: $ai('#aiStart').value || iso(cursor), start:'09:00', end:'10:00', category: $ai('#aiCategory')?.value || '工作', place:'', notes:'', allDay:false, repeat:'不重複', reminders:[], attendees:[], links:[] };
-    aiPlanState.events.push(ev);
-    editAIEvent(aiPlanState.events.length-1);
-  };
-
-  const showPlanError = message => {
-    const status=$ai('#aiStatusTip');
-    if(!status) return;
-    status.textContent=message;
-    status.setAttribute('role','alert');
-    status.style.borderColor='#d45e67';
-    status.focus({preventScroll:true});
-    status.scrollIntoView({block:'nearest'});
-  };
-  const callGenerate = async () => {
-    if(aiPlanState.generating) return;
-    if(recognition) { showPlanError('請先按「停止語音輸入」，再開始規劃。'); return; }
-    try { parseRequest(); } catch { showPlanError('需求解析未載入或解析失敗，請重新整理頁面後重試。'); return; }
-    const prompt = $ai('#aiPrompt').value.trim();
-    const start = $ai('#aiStart').value, end = $ai('#aiEnd').value;
-    if(!start||!end||end<start) { showPlanError('請填寫有效起訖日期，結束日期不能早於起始日期。'); return; }
-    const locationText=$ai('#aiLocation').value.trim(),planCategory=$ai('#aiCategory').value;
-    const hasStructuredInput=!!locationText||planCategory!==defaultCategory||start!==defaultStart||end!==defaultEnd;
-    if(!prompt&&!hasStructuredInput) { showPlanError('請填寫行程需求描述，或設定日期、地點或主題分類。'); $ai('#aiPrompt').focus(); return; }
-    const planningPrompt=prompt||`請根據以下條件規劃行程。日期：${start} 至 ${end}；地點：${locationText||'未指定'}；主題分類：${planCategory}。請安排具體且時間合理的活動。`;
-    aiPlanState.generating = true;
-    generationController=typeof AbortController==='undefined'?null:new AbortController();
-    $ai('#aiStop').hidden=false;
-    if($ai('#aiDiagnostics')) $ai('#aiDiagnostics').hidden=true;
-    if($ai('#aiDiagnosticText')) $ai('#aiDiagnosticText').textContent='';
-    $ai('#aiGenerate').disabled = true;
-    $ai('#aiGenerate').textContent='正在規劃…';
-    $ai('#aiGenerate').setAttribute('aria-busy','true');
-    $ai('#aiStatusTip').setAttribute('role','status');
-    $ai('#aiStatusTip').style.borderColor='var(--line)';
-    $ai('#aiPlanBadge').style.display = '';
-    $ai('#aiStatusTip').textContent = '正在為您規劃行程，請稍候…';
-    try {
-      let result = null;
-      const busy = $ai('#aiAvoidBusy').checked ? expandEvents(new Date(start||today), new Date(end||addDays(today,7))).map(e=>({date:e.displayDate||e.occurrence,start:e.start,end:e.end,allDay:!!e.allDay})).slice(0,120) : [];
-      const aiKeys = JSON.parse(localStorage.getItem('lifetempo.aiKeys')||'{}');
-      const pickedProvider = aiKeys.provider||defaultProvider;
-      const pickedModel = aiKeys.model || AI_PROVIDERS.find(p => p.value === pickedProvider)?.models[0]?.id || '';
-      const payload = {
-        prompt:planningPrompt,
-        description:planningPrompt,
-        startDate: start, endDate: end,
-        timezone: typeof selectedTz==='string' ? selectedTz : 'Asia/Taipei',
-        location: locationText,
-        category: planCategory,
-        existingEvents: busy,
-        provider: pickedProvider,
-        model: pickedModel,
-        apiKeys: aiKeys
-      };
-      let warning='';
-      try {
-        if(pickedProvider==='browser') {
-          if(typeof BrowserAI==='undefined' || typeof AIPlanner==='undefined') throw new Error('AI 模組載入失敗，請按 Ctrl+F5 重新載入頁面後再試。');
-          result=await BrowserAI.generate(payload, message=>{if($ai('#aiStatusTip')) $ai('#aiStatusTip').textContent=message;},generationController?.signal);
-        } else {
-        if(location.protocol==='file:') throw new Error('直接開啟 index.html 無法使用 AI。請執行「啟動 LifeTempo.cmd」，並在開啟的網頁中設定 AI。');
-        const endpoint=typeof calendarAIEndpoint==='function'?calendarAIEndpoint():'/api/ai/plan';
-        const headers=typeof calendarAIHeaders==='function'?calendarAIHeaders():{'Content-Type':'application/json'};
-        const r = await fetch(endpoint, { method:'POST', headers, body: JSON.stringify(payload), signal:generationController?AbortSignal.any([generationController.signal,AbortSignal.timeout(60000)]):AbortSignal.timeout(60000) });
-        if(!r.ok) throw new Error('AI 規劃服務回應失敗（HTTP '+r.status+'），請確認已啟動 LifeTempo 服務。');
-        if(!r.headers.get('content-type')?.includes('application/json')) throw new Error('目前網址未提供 AI 服務，請使用「啟動 LifeTempo.cmd」開啟。');
-        result = await r.json();
-        }
-        if(result.error) throw new Error(result.error);
-        if(!Array.isArray(result.events)||!result.events.length) throw new Error('AI 未傳回可用行程，請修改需求後重試。');
-      } catch(e) {
-        if(pickedProvider==='browser'&&typeof BrowserAI!=='undefined'&&BrowserAI.lastFailure&&$ai('#aiDiagnostics')) {
-          $ai('#aiDiagnostics').hidden=false;
-          $ai('#aiDiagnosticText').textContent=JSON.stringify(BrowserAI.lastFailure,null,2);
-        }
-        const gestureHint = /Requires a user gesture when availability is "downloading" or "downloadable"/.test(e?.message||'');
-        warning=generationController?.signal.aborted?'已取消規劃，未加入任何行程。':e.name==='TimeoutError' ? 'AI 服務逾時，請稍後重試。' : gestureHint ? '瀏覽器內建 AI 需要由您手動啟動下載。請再按一次「開始規劃行程」，讓模型能在點擊手勢中建立。' : e instanceof TypeError ? '無法連線 AI 服務，請確認 LifeTempo 服務已啟動。' : e.message;
-        showPlanError('AI 尚未完成規劃：'+warning);
-        return;
-      }
-      if(!$ai('#aiPlanStep2')) return;
-      $ai('#aiPlanWarning').textContent=warning ? warning+' 下方是內建範本，並非 AI 生成。' : '';
-      aiPlanState.summary = result.summary || '';
-      aiPlanState.mode = result.mode || 'demo';
-      aiPlanState.provider = result.provider || '';
-      aiPlanState.model = result.model || '';
-      aiPlanState.freeTier = !!result.freeTier;
-      aiPlanState.events = (result.events || []).map(e => ({
-        ...e,
-        id: e.id || `ai-${Date.now()}-${Math.random()}`,
-        category: COLORS[e.category]?e.category:(COLORS[payload.category]?payload.category:'其他'),
-        repeat: '不重複', reminders:[], attendees:[], links:[]
-      }));
-      $ai('#aiPlanStep1').style.display = 'none';
-      $ai('#aiPlanStep2').style.display = '';
-      renderPlan();
-    } catch(err) {
-      showPlanError('規劃未完成，請確認 AI 設定或重新整理頁面後重試。');
-    } finally {
-      aiPlanState.generating = false;
-      generationController=null;
-      if($ai('#aiStop')) $ai('#aiStop').hidden=true;
-      if($ai('#aiGenerate')) {
-        $ai('#aiGenerate').disabled = false;
-        $ai('#aiGenerate').textContent='🚀 開始規劃行程';
-        $ai('#aiGenerate').setAttribute('aria-busy','false');
-        $ai('#aiPlanBadge').style.display = 'none';
-
-      }
-    }
-  };
-  $ai('#aiGenerate').onclick = callGenerate;
-  $ai('#aiRegen').onclick = () => { $ai('#aiPlanStep1').style.display=''; $ai('#aiPlanStep2').style.display='none'; };
-  $ai('#aiEditPrompt').onclick = () => { $ai('#aiPlanStep1').style.display=''; $ai('#aiPlanStep2').style.display='none'; };
-  $ai('#aiExportForMobile').onclick = exportAIPlanForMobile;
-  $ai('#aiBack').onclick = () => { $ai('#aiPlanStep1').style.display=''; $ai('#aiPlanStep2').style.display='none'; };
-  $ai('#aiConfirm').onclick = () => {
-    if(!aiPlanState.events.length) return;
-    if(permissionFor({calendarId:calendarFilter||'personal'})==='read-only') { toast('唯讀行事曆不能新增行程'); return; }
-    if(!confirm(`確認將 ${aiPlanState.events.length} 個行程加入行事曆？`)) return;
-    const targetCal = calendarFilter || 'personal';
-    for(const ev of aiPlanState.events) {
-      events.push({
-        id: crypto.randomUUID(),
-        title: String(ev.title||'').trim().slice(0,200) || 'AI 行程',
-        date: ev.date,
-        endDate: ev.endDate || CalendarCore.endDate(ev),
-        start: ev.start,
-        end: ev.end,
-        category: COLORS[ev.category]?ev.category:'其他',
-        place: String(ev.place||'').trim().slice(0,200),
-        notes: String(ev.notes||'').trim().slice(0,2000),
-        allDay: !!ev.allDay,
-        repeat: '不重複',
-        interval: 1,
-        weekdays: [],
-        reminders: [],
-        reminder: '不提醒',
-        attendees: [],
-        links: [],
-        calendarId: targetCal,
-        timezone: ev.timezone || selectedTz
-      });
-    }
-    save(); close(); render();
-    const first = aiPlanState.events[0];
-    if(first?.date) { cursor = parse(first.date); view = '週'; render(); }
-    toast(`已加入 ${aiPlanState.events.length} 個行程到行事曆`);
-  };
-
-}
-function exportAIPlanForMobile(){
-  if(!aiPlanState.events.length){toast('目前沒有可匯出的 AI 規劃');return}
-  const data={version:2,exportedAt:new Date().toISOString(),events:aiPlanState.events};
-  download(`lifetempo-ai-plan-${iso(today)}.json`,JSON.stringify(data,null,2),'application/json');
-  toast('桌面版 AI 規劃已匯出，請傳到手機後選取匯入');
-}
-function genMockPlanClient(payload){
-  const todayD = new Date();
-  const startStr = payload.startDate || (()=>{const d=new Date(todayD);d.setDate(d.getDate()+1);return iso(d);})();
-  const endStr = payload.endDate || (()=>{const d=new Date(parse(startStr));d.setDate(d.getDate()+2);return iso(d);})();
-  const start = new Date(startStr+'T00:00:00'), end = new Date(endStr+'T00:00:00');
-  const days = Math.max(1, Math.round((end-start)/86400000)+1);
-  const category = payload.category || '工作';
-  const place = payload.location || '';
-  const kw = (payload.prompt||'').toLowerCase();
-  const templates = {
-    '旅遊': [
-      {title:'早餐與出發準備',start:'08:00',end:'09:00',category:'旅遊',place:'',notes:'確認今日路線、交通與隨身物品'},
-      {title:'前往上午景點',start:'09:00',end:'09:30',category:'旅遊',place:'',notes:'交通時間為範本預留，請依實際路線調整'},
-      {title:'上午景點遊覽',start:'09:30',end:'11:30',category:'旅遊',place:'',notes:'請填入想去的景點，並確認開放時間與預約需求'},
-      {title:'在地美食午餐與休息',start:'11:30',end:'13:30',category:'旅遊',place:'',notes:'預留用餐、排隊及午間休息時間'},
-      {title:'前往下午景點',start:'13:30',end:'14:00',category:'旅遊',place:'',notes:'請依景點距離與交通方式調整'},
-      {title:'下午景點與街區散步',start:'14:00',end:'17:00',category:'旅遊',place:'',notes:'安排鄰近景點與彈性休息，避免過度趕路'},
-      {title:'晚餐與自由活動',start:'17:30',end:'19:30',category:'旅遊',place:'',notes:'依體力安排在地美食或輕鬆散步'},
-      {title:'返回住宿／返程',start:'20:00',end:'21:00',category:'旅遊',place:'',notes:'依住宿地點或返程班次調整，保留交通緩衝'}
-    ],
-
-    '工作':[
-      {title:'早餐與規劃',start:'07:30',end:'08:30',category:'個人',place:'',notes:'簡單早餐，思考今日重點'},
-      {title:'重點工作',start:'09:00',end:'12:00',category:'工作',place:'',notes:'深度工作，關閉通知'},
-      {title:'午餐休息',start:'12:00',end:'13:00',category:'個人',place:'',notes:'用餐並短暫休息'},
-      {title:'會議／協作',start:'14:00',end:'15:30',category:'工作',place:'',notes:'與團隊或客戶同步'},
-      {title:'文書處理',start:'16:00',end:'17:30',category:'工作',place:'',notes:'回信、整理文件'},
-      {title:'運動放鬆',start:'18:30',end:'19:30',category:'健康',place:'',notes:'慢跑 30 分鐘或重訓'}
-    ],
-    '個人':[
-      {title:'起床晨間',start:'07:00',end:'08:00',category:'個人',place:'',notes:''},
-      {title:'早餐',start:'08:00',end:'09:00',category:'個人',place:'',notes:''},
-      {title:'休閒／嗜好',start:'10:00',end:'12:00',category:'個人',place:'',notes:''},
-      {title:'午餐',start:'12:00',end:'13:30',category:'個人',place:'',notes:''},
-      {title:'自由活動',start:'14:30',end:'17:30',category:'個人',place:'',notes:''},
-      {title:'晚餐',start:'18:30',end:'20:00',category:'家庭',place:'',notes:''},
-      {title:'睡前放鬆',start:'21:30',end:'22:30',category:'個人',place:'',notes:'閱讀或聽音樂'}
-    ],
-    '家庭':[
-      {title:'全家早餐',start:'08:00',end:'09:00',category:'家庭',place:'',notes:''},
-      {title:'家庭活動',start:'10:00',end:'12:00',category:'家庭',place:'',notes:''},
-      {title:'午餐',start:'12:00',end:'13:30',category:'家庭',place:'',notes:''},
-      {title:'午後休憩',start:'14:00',end:'16:00',category:'個人',place:'',notes:''},
-      {title:'戶外散步',start:'16:30',end:'18:00',category:'健康',place:'',notes:''},
-      {title:'家庭晚餐',start:'18:30',end:'20:00',category:'家庭',place:'',notes:''}
-    ],
-    '健康':[
-      {title:'晨間運動',start:'06:30',end:'07:30',category:'健康',place:'',notes:''},
-      {title:'早餐',start:'08:00',end:'09:00',category:'個人',place:'',notes:''},
-      {title:'上午運動',start:'10:00',end:'12:00',category:'健康',place:'',notes:''},
-      {title:'午餐',start:'12:30',end:'13:30',category:'個人',place:'',notes:''},
-      {title:'午睡',start:'14:00',end:'15:30',category:'個人',place:'',notes:''},
-      {title:'晚餐',start:'18:00',end:'19:00',category:'個人',place:'',notes:''},
-      {title:'睡前伸展',start:'22:00',end:'22:30',category:'健康',place:'',notes:''}
-    ],
-    '其他':[
-      {title:'上午行程',start:'09:00',end:'11:30',category:'其他',place:'',notes:''},
-      {title:'午餐',start:'12:00',end:'13:00',category:'個人',place:'',notes:''},
-      {title:'下午行程',start:'14:00',end:'17:00',category:'其他',place:'',notes:''},
-      {title:'晚餐',start:'18:00',end:'19:30',category:'個人',place:'',notes:''}
-    ]
-  };
-  const plan = [];
-  for(let i=0;i<days;i++){
-    const d = new Date(start); d.setDate(d.getDate()+i);
-    const dateStr = iso(d);
-    const busy = (payload.existingEvents||[]).filter(b=>b.date===dateStr);
-    const tpl = templates[category] || templates['其他'] || templates['個人'];
-    for(const ev of tpl){
-      const overlaps = busy.some(b => b.start < ev.end && b.end > ev.start);
-      if(overlaps) continue;
-      plan.push({
-        id:`ai-${Date.now()}-${plan.length}`,
-        title:ev.title, date:dateStr, start:ev.start, end:ev.end,
-        category:ev.category, place:ev.place||place, notes:ev.notes,
-        allDay:false, repeat:'不重複', reminders:[], attendees:[], links:[]
-      });
-    }
-  }
-  let summary = `已為您規劃 ${days} 天的${category}行程：\n`;
-  summary += `・${startStr} 至 ${endStr}${place?'，地點：'+place:''}\n`;
-  summary += `・共 ${plan.length} 個建議行程\n`;
-  if(kw.includes('出差')) summary += '・工作與會議優先，預留緩衝時間\n';
-  if(kw.includes('旅行')||kw.includes('旅遊')) summary += '・觀光、美食與休息平衡安排\n';
-  summary += `\n您可以在下方調整、移除或新增行程，確認後即加入行事曆。`;
-  return { mode:'demo', summary, events: plan };
-}
+function settingsView(){const zones=['Asia/Taipei','Asia/Tokyo','Asia/Shanghai','Asia/Singapore','Europe/London','Europe/Paris','America/Los_Angeles','America/New_York','UTC'];return `<section class="card agenda"><h3>顯示與地區</h3><div class="field"><label>行事曆時區</label><div class="choice-grid">${zones.map(z=>`<button type="button" class="choice-btn ${selectedTz===z?'selected':''}" data-zone="${z}">${z}</button>`).join('')}</div><small>切換時區會換算日／週／月／年／清單行程；編輯時使用行程原始時區。全天行程不換日。</small></div><p>下方可設定官方假日、農曆、節氣、每週起始日、年份格式與城市天氣。</p><h3>顯示適配</h3><div class="field"><label class="choice-btn"><input type="checkbox" id="autoAdjust" ${!localStorage.getItem('lifetempo.fontSize')?'checked':''}> 自動根據螢幕大小調整字體</label></div><small>啟用後，應用程式會根據裝置螢幕寬度自動調整字體大小，提供最佳閱讀體驗。關閉後可手動選擇字體大小。</small><h3>字體大小</h3><div class="choice-grid"><button type="button" class="choice-btn ${fontSize==='85'?'selected':''}" data-fontsize="85">小 (85%)</button><button type="button" class="choice-btn ${fontSize==='100'?'selected':''}" data-fontsize="100">標準 (100%)</button><button type="button" class="choice-btn ${fontSize==='115'?'selected':''}" data-fontsize="115">大 (115%)</button><button type="button" class="choice-btn ${fontSize==='130'?'selected':''}" data-fontsize="130">特大 (130%)</button></div><p class="drag-hint">調整字體大小以改善閱讀體驗，適合視力不佳的使用者。</p><h3>通知</h3><p>本機提醒需要保持頁面開啟；瀏覽器背景推播與 Email 需要通知服務。</p><button id="enableNotifications" class="tool-row">啟用瀏覽器通知</button><p id="notifyStatus" class="drag-hint">${'Notification' in window?`通知權限：${Notification.permission}`:'此瀏覽器不支援通知'}</p><h3>時間格式</h3><div class="choice-grid"><button type="button" class="choice-btn ${clockFormat==='12'?'selected':''}" data-clock="12">12 小時制</button><button type="button" class="choice-btn ${clockFormat==='24'?'selected':''}" data-clock="24">24 小時制</button></div><p class="drag-hint">只變更時間顯示，已儲存的行程時間不會改動。</p><h3>主題</h3><button id="systemTheme" class="tool-row">跟隨系統</button><button id="themeSetting" class="tool-row">${dark?'切換淺色':'切換深色'}</button></section>`}
 function addDays(base, delta){ const d = new Date(base); d.setDate(d.getDate()+delta); return d; }
 function openModal(e,defaults={}){const editing=!!e;e={title:'',date:iso(cursor),start:'09:00',end:'10:00',category:'工作',calendarId:calendarFilter||'personal',place:'',notes:'',repeat:'不重複',interval:1,weekdays:[],reminders:[],allDay:false,attendees:[],links:[],...e,...defaults};if(!e.reminders?.length&&e.reminder&&e.reminder!=='不提醒')e.reminders=[e.reminder];let reminderOptions=[...new Set(['事件當下','提前 10 分鐘','提前 20 分鐘','提前 30 分鐘','提前 1 小時','提前 1 天','提前 1 週',...(e.reminders||[])])],permission=permissionFor(e),canEdit=permission==='full-access'||permission==='personal-only';if(!canEdit){toast('此共享行事曆為唯讀');return}root.insertAdjacentHTML('beforeend',`<div class="modal-wrap" id="wrap"><form class="modal" id="form" style="max-height:92vh;overflow:auto"><h2>${editing?'編輯行程':'新增行程'}</h2><div class="form-grid">${editing&&e.icsData&&e.repeat!=='不重複'?`<div class="field full"><label for="editScope">套用範圍</label><select name="editScope" id="editScope"><option value="occurrence" selected>只修改／刪除這一次</option><option value="series">整個重複系列</option></select><small>不同日期或時間的行程各自處理；只有選擇整個系列才會一併變更。</small></div>`:''}<div class="field full"><label>行程名稱 *</label><input name="title" required value="${esc(e.title)}" placeholder="例如：專案討論"></div><div class="field"><label>日期</label><input name="date" type="date" required value="${e.date}"></div><div class="field"><label>所屬行事曆</label><select name="calendarId">${calendars.map(c=>`<option value="${c.id}" ${e.calendarId===c.id?'selected':''} ${permissionFor({calendarId:c.id})==='read-only'?'disabled':''}>${esc(c.name)} · ${permissionLabels[c.permission]}</option>`).join('')}</select></div><div class="field"><label>分類</label><select name="category">${Object.keys(COLORS).map(c=>`<option ${e.category===c?'selected':''}>${esc(c)}</option>`).join('')}<option value="__new">＋新增分類…</option></select></div><div class="field"><label>結束日期（全天事件請選最後一天）</label><input name="endDate" type="date" required value="${e.allDay?CalendarCore.addDays(e.endDate||CalendarCore.endDate(e),-1):e.endDate||CalendarCore.endDate(e)}"></div><div class="field"><label>開始</label><input name="start" type="time" value="${e.start}"></div><div class="field"><label>結束</label><input name="end" type="time" value="${e.end}"></div><div class="field"><label>重複</label><select name="repeat">${['不重複','每天','每週','每月','每年','自訂週期'].map(c=>`<option ${e.repeat===c?'selected':''}>${c}</option>`).join('')}</select></div><div class="field"><label>間隔（${e.repeat==='每週'?'週':'日／月／年'}）</label><input name="interval" type="number" min="1" max="365" value="${Number(e.interval)||1}"></div><div class="field"><label>每月重複方式</label><select name="monthlyMode"><option value="date">相同日期</option><option value="weekday" ${e.monthlyMode==='weekday'?'selected':''}>第幾個星期幾（依開始日期）</option></select></div><div class="field"><label>每月第幾週</label><select name="monthlyOrdinal">${[1,2,3,4,5,-1].map(n=>`<option value="${n}" ${(e.monthlyOrdinal||Math.ceil(parse(e.date).getDate()/7))===n?'selected':''}>${n===-1?'最後':'第 '+n} 個星期</option>`).join('')}</select></div><div class="field"><label>重複結束日期（留空不限）</label><input type="date" name="until" value="${e.until||''}"></div><div class="field"><label>額外提醒（提前分鐘，逗號分隔）</label><input name="customReminders" placeholder="45, 120, 2880"></div><div class="field full" id="weekdayField" style="${['每週','自訂週期'].includes(e.repeat)?'':'display:none'}"><label>每週重複星期</label><div>${dayNames.map((d,i)=>`<label style="display:inline-block;margin:4px"><input type="checkbox" name="weekdays" value="${i}" ${(e.weekdays||[]).includes(i)?'checked':''} style="width:auto"> 週${d}</label>`).join('')}</div></div><div class="field full"><label>提醒時間（可複選）</label><div>${reminderOptions.map(r=>`<label style="display:inline-block;margin:4px"><input type="checkbox" name="reminders" value="${r}" ${(e.reminders||[]).includes(r)?'checked':''} style="width:auto"> ${r}</label>`).join('')}</div></div><div class="field full"><label>參與者（以逗號分隔 Email 或姓名）</label><input name="attendees" value="${esc((e.attendees||[]).join(', '))}" placeholder="alex@example.com, Alex"></div><div class="field full"><label>地點</label><input name="place" value="${esc(e.place)}" placeholder="新增地點"></div><div class="field full"><label>說明</label><textarea name="notes" placeholder="補充細節…">${esc(e.notes)}</textarea></div><div class="field full"><label>附件／會議連結（一行一個 URL）</label><textarea name="links" placeholder="https://meet.google.com/…">${esc((e.links||[]).join('\n'))}</textarea>${(e.links||[]).length?`<div>${e.links.map(l=>`<a href="${esc(/^https?:\/\//i.test(l)?l:'#')}" target="_blank" rel="noopener">${esc(l)}</a><br>`).join('')}</div>`:''}</div><div class="field full"><label><input type="checkbox" name="allDay" ${e.allDay?'checked':''} style="width:auto;vertical-align:middle"> 全天行程</label></div><div class="field full"><span class="pill">權限：${permissionLabels[permission]}</span></div></div><div class="modal-actions">${editing?`<button class="danger" type="button" id="delete">刪除行程</button>`:'<span></span>'}<span><button type="button" class="cancel" id="cancel">取消</button> <button class="primary">儲存行程</button></span></div></form></div>`);$('#cancel').onclick=()=>$('#wrap').remove();$('#wrap').onclick=x=>{if(x.target.id==='wrap')$('#wrap').remove()};$('#form [name=repeat]').onchange=x=>{$('#weekdayField').style.display=['每週','自訂週期'].includes(x.target.value)?'block':'none'};$('#form [name=category]').onchange=x=>{if(x.target.value==='__new'){const name=prompt('新分類名稱');if(name?.trim()){const categoryName=name.trim(),hex=prompt('分類顏色（HEX，例如 #8b6ce7）','#8b6ce7');if(/^#[\da-f]{6}$/i.test(hex||'')){COLORS[categoryName]=hex;localStorage.setItem('lifetempo.categories',JSON.stringify(COLORS));x.target.insertAdjacentHTML('afterbegin',`<option selected>${esc(categoryName)}</option>`)}else x.target.value=e.category}else x.target.value=e.category}};if(editing)$('#delete').onclick=()=>{if(e.icsData){if(e.repeat!=='不重複'&&$('#form [name=editScope]')?.value!=='series'){if(!confirm('確定只取消這一次行程？其他日期與時間不會受影響。'))return;events=events.map(v=>v.id===e.id?CalendarICS.update({...v,icsData:e.icsData},e.recurrenceKey,null,false,true):v)}else{if(!confirm('確定刪除此行程或系列？'))return;events=events.filter(v=>v.id!==e.id)}save();$('#wrap').remove();render();return}if(e.seriesId&&confirm('刪除整個重複系列？')){events=events.filter(x=>x.id!==e.seriesId)}else if(e.seriesId){const ex=events.find(x=>x.id===e.seriesId),skip=[...(ex.exceptions||[]),e.occurrence];events=events.map(x=>x.id===ex.id?{...x,exceptions:skip}:x)}else if(confirm('確定刪除此行程？'))events=events.filter(x=>x.id!==e.id);save();$('#wrap').remove();render()};$('#form').onsubmit=x=>{x.preventDefault();const f=new FormData(x.target),item={...e,id:e.id||crypto.randomUUID(),title:f.get('title').trim(),date:f.get('date'),endDate:f.get('endDate'),start:f.get('start'),end:f.get('end'),category:f.get('category')==='__new'?e.category:f.get('category'),calendarId:f.get('calendarId')||e.calendarId,repeat:f.get('repeat')||e.repeat,interval:Math.max(1,Number(f.get('interval'))||1),weekdays:f.getAll('weekdays').map(Number),reminders:f.getAll('reminders'),reminder:f.getAll('reminders')[0]||'不提醒',attendees:f.get('attendees').split(',').map(s=>s.trim()).filter(Boolean),links:f.get('links').split('\n').map(s=>s.trim()).filter(Boolean),place:f.get('place').trim(),notes:f.get('notes').trim(),allDay:f.has('allDay')};if(item.allDay)item.endDate=CalendarCore.addDays(item.endDate,1);if(item.repeat==='自訂週期')item.repeat='每週';if(!item.title){toast('請填寫行程名稱');return}if(permissionFor(item)==='read-only'){toast('唯讀行事曆不能儲存');return}if(item.links.some(l=>!/^https?:\/\//i.test(l))){toast('連結必須以 https:// 或 http:// 開頭');return}item.monthlyMode=f.get('monthlyMode');item.monthlyOrdinal=Number(f.get('monthlyOrdinal'));item.until=f.get('until');if(item.until&&item.until<item.date){toast('重複結束日期不能早於開始日期');return}const custom=f.get('customReminders').split(',').map(v=>v.trim()).filter(Boolean);if(custom.some(v=>!/^\d+$/.test(v)||Number(v)>525600)){toast('提醒請填 0–525600 分鐘，逗號分隔');return}item.reminders=[...new Set([...item.reminders,...custom.map(v=>Number(v)===0?'事件當下':`提前 ${Number(v)} 分鐘`)])];if(item.endDate<item.date||item.allDay&&item.endDate<=item.date||!item.allDay&&item.endDate===item.date&&item.end<=item.start){toast('請確認結束日期與時間不早於開始；定時事件需有有效時長');return}if(!editing&&item.repeat!=='不重複')Object.assign(item,CalendarICS.parse(CalendarCore.toICS([item]))[0],{category:item.category,calendarId:item.calendarId});if(editing&&e.icsData){const master=events.find(v=>v.id===e.id),whole=e.repeat==='不重複'||f.get('editScope')==='series';const patch=whole&&e.seriesId?{...item,date:master.date,endDate:CalendarCore.addDays(master.date,(Date.parse(item.endDate)-Date.parse(item.date))/86400000)}:item;const updated=CalendarICS.update({...master,icsData:e.icsData},e.recurrenceKey,patch,whole);events=events.map(v=>v.id===master.id?updated:v);save();$('#wrap').remove();render();toast('行程已更新');return}if(editing&&e.seriesId){if(confirm('要更新整個重複系列嗎？選「取消」則只修改此日期。'))events=events.map(x=>x.id===e.seriesId?{...item,id:e.seriesId,date:x.date,seriesId:undefined,occurrence:undefined}:x);else{const series=events.find(x=>x.id===e.seriesId);if(series)series.exceptions=[...(series.exceptions||[]),e.occurrence];events.push({...item,id:crypto.randomUUID(),repeat:'不重複',seriesId:undefined,occurrence:undefined,date:e.occurrence})}}else if(editing)events=events.map(x=>x.id===e.id?item:x);else events.push(item);if(item.sourceTaskId){tasks=tasks.map(t=>t.id===item.sourceTaskId?{...t,due:item.date,eventId:item.id}:t);saveTasks()}save();$('#wrap').remove();render();toast(editing?'行程已更新':'行程已儲存')};$('#form [name=title]').focus()}
 function toast(msg){document.querySelector('.toast')?.remove();document.body.insertAdjacentHTML('beforeend',`<div class="toast">${esc(msg)}</div>`);setTimeout(()=>document.querySelector('.toast')?.remove(),2300)}
@@ -936,7 +382,7 @@ function icsDate(date,time='00:00'){return date.replaceAll('-','')+'T'+time.repl
 function exportICS(){let lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//LifeTempo//Calendar//ZH-TW','CALSCALE:GREGORIAN'];for(const e of events){lines.push('BEGIN:VEVENT',`UID:${e.id}@lifetempo.local`,`DTSTAMP:${new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}/,'')}`,`DTSTART${e.allDay?';VALUE=DATE':''}:${e.allDay?e.date.replaceAll('-',''):icsDate(e.date,e.start)}`,`DTEND${e.allDay?';VALUE=DATE':''}:${e.allDay?iso(new Date(parse(e.date).getTime()+86400000)).replaceAll('-',''):icsDate(e.date,e.end)}`,`SUMMARY:${icsEscape(e.title)}`);if(e.place)lines.push(`LOCATION:${icsEscape(e.place)}`);if(e.notes)lines.push(`DESCRIPTION:${icsEscape(e.notes)}`);if(e.repeat&&e.repeat!=='不重複'){const freq={'每天':'DAILY','每週':'WEEKLY','每月':'MONTHLY','每年':'YEARLY'}[e.repeat];if(freq)lines.push(`RRULE:FREQ=${freq};INTERVAL=${e.interval||1}${e.repeat==='每週'&&e.weekdays?.length?`;BYDAY=${e.weekdays.map(x=>['SU','MO','TU','WE','TH','FR','SA'][x]).join(',')}`:''}`)}if(e.attendees)for(const a of e.attendees)lines.push(`ATTENDEE:MAILTO:${a}`);for(const link of e.links||[])lines.push(`URL:${icsEscape(link)}`);lines.push('END:VEVENT')}lines.push('END:VCALENDAR');download(`lifetempo-${iso(today)}.ics`,lines.join('\r\n'),'text/calendar')}
 function icsEscape(s){return String(s||'').replace(/\\/g,'\\\\').replace(/\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;')}
 function importICS(text){text=text.replace(/\r?\n[ \t]/g,'');const blocks=text.split(/BEGIN:VEVENT/i).slice(1),added=[];for(const b of blocks){const field=n=>{const m=b.match(new RegExp('^'+n+'(?:;[^:]*)?:(.*)$','mi'));return m?m[1].trim().replace(/\\n/g,'\n').replace(/\\,/g,',').replace(/\\;/g,';'):''};let dt=field('DTSTART'),end=field('DTEND'),allDay=dt.length===8,date=allDay?`${dt.slice(0,4)}-${dt.slice(4,6)}-${dt.slice(6,8)}`:`${dt.slice(0,4)}-${dt.slice(4,6)}-${dt.slice(6,8)}`,time=allDay?'09:00':`${dt.slice(9,11)}:${dt.slice(11,13)}`,endTime=allDay?'10:00':`${end.slice(9,11)}:${end.slice(11,13)}`;if(field('SUMMARY'))added.push({id:crypto.randomUUID(),title:field('SUMMARY'),date,start:time,end:endTime,allDay,category:'其他',place:field('LOCATION'),notes:field('DESCRIPTION'),repeat:'不重複',reminders:[],attendees:[],links:[]})}return added}
-function bind(){document.querySelectorAll('[data-view],[data-goview]').forEach(b=>b.onclick=()=>{view=b.dataset.view||b.dataset.goview;render();window.scrollTo(0,0);document.querySelector('.main')?.scrollTo?.(0,0)});document.querySelectorAll('[data-mini]').forEach(b=>b.onclick=()=>{cursor=parse(b.dataset.mini);render()});document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{category=b.dataset.cat;render()});document.querySelectorAll('[data-calendar]').forEach(b=>b.onclick=()=>{calendarFilter=calendarFilter===b.dataset.calendar?'':b.dataset.calendar;render()});document.querySelectorAll('[data-editcalendar]').forEach(b=>b.onclick=()=>editCalendar(b.dataset.editcalendar));document.querySelectorAll('[data-deletecalendar]').forEach(b=>b.onclick=()=>deleteCalendar(b.dataset.deletecalendar));document.querySelectorAll('[data-invitecalendar]').forEach(b=>b.onclick=()=>inviteToCalendar(b.dataset.invitecalendar));document.querySelectorAll('[data-copyinvite]').forEach(b=>b.onclick=()=>copyInvite(b.dataset.copyinvite));document.querySelectorAll('[data-copyjoin]').forEach(b=>b.onclick=()=>copyJoinLink(b.dataset.copyjoin));if($('#ownerMode'))$('#ownerMode').onclick=()=>{currentUser='我';localStorage.setItem('lifetempo.currentUser',currentUser);calendarFilter='';render()};document.querySelectorAll('[data-deleteinvite]').forEach(b=>b.onclick=()=>deleteInvitation(b.dataset.deleteinvite));document.querySelectorAll('[data-edit]').forEach(b=>{b.onclick=x=>{x.stopPropagation();let ev=events.find(e=>e.id===b.dataset.edit);if(ev?.icsData){const key=b.dataset.recurrence;const o=CalendarICS.expand(ev,b.dataset.occurrence,b.dataset.occurrence).find(o=>o.recurrenceKey===key);if(o)ev={...ev,...o,date:o.occurrence,endDate:o.occurrenceEndDate};openModal(ev)}else openModal(ev?.repeat&&ev.repeat!=='不重複'?{...ev,endDate:CalendarCore.endDate(ev,b.dataset.occurrence),seriesId:ev.id,occurrence:b.dataset.occurrence,date:b.dataset.occurrence}:ev)};b.ondragstart=x=>{x.dataTransfer.setData('text/event-id',b.dataset.edit)}});document.querySelectorAll('[data-dropdate]').forEach(el=>{el.ondragover=x=>x.preventDefault();el.ondrop=x=>{x.preventDefault();const id=x.dataTransfer.getData('text/task-id');if(id){const t=tasks.find(z=>z.id===id);if(t){const minutes=Math.min(22*60+45,Math.max(0,Math.round(((x.clientY-el.getBoundingClientRect().top)/57)*4)*15));openModal(null,{title:t.title,date:el.dataset.dropdate,start:pad(Math.floor(minutes/60))+':'+pad(minutes%60),end:pad(Math.floor((minutes+60)/60))+':'+pad(minutes%60),sourceTaskId:id})}}}});document.querySelectorAll('[data-day]').forEach(b=>b.onclick=x=>{if(x.target.closest('[data-edit]'))return;cursor=parse(b.dataset.day);view='日';render()});document.querySelectorAll('[data-month]').forEach(b=>b.onclick=()=>{cursor=new Date(cursor.getFullYear(),Number(b.dataset.month),1);view='月';render()});$('#add').onclick=()=>permissionFor({calendarId:calendarFilter||'personal'})==='read-only'?toast('唯讀行事曆不能新增行程'):openModal();if($('#addSide'))$('#addSide').onclick=$('#add').onclick;if($('#addMobile'))$('#addMobile').onclick=$('#add').onclick;if($('#today'))$('#today').onclick=()=>{cursor=parse(iso(new Date()));render()};const step=n=>{if(view==='月')cursor.setMonth(cursor.getMonth()+n);else if(view==='年')cursor.setFullYear(cursor.getFullYear()+n);else cursor.setDate(cursor.getDate()+n*(view==='日'?1:7));render()};if($('#prev'))$('#prev').onclick=()=>step(-1);if($('#next'))$('#next').onclick=()=>step(1);if($('#miniPrev'))$('#miniPrev').onclick=()=>{cursor.setMonth(cursor.getMonth()-1);render()};if($('#miniNext'))$('#miniNext').onclick=()=>{cursor.setMonth(cursor.getMonth()+1);render()};$('#search').oninput=x=>{query=x.target.value;const pos=x.target.selectionStart;render();$('#search').focus();$('#search').setSelectionRange(pos,pos)};if($('#attendeeFilter'))$('#attendeeFilter').onchange=x=>{attendeeFilter=x.target.value;render()};$('#theme').onclick=toggleTheme;if($('#manageCats'))$('#manageCats').onclick=manageCategories;if($('#icsExport'))$('#icsExport').onclick=exportICS;$('#export').onclick=()=>download(`lifetempo-backup-${iso(today)}.json`,JSON.stringify({version:2,exportedAt:new Date().toISOString(),events,tasks,categories:COLORS,calendars,inviteChannels,localization:LocalCalendar.settings},null,2),'application/json');$('#import').onclick=()=>$('#file').click();$('#file').onchange=async x=>{try{const file=x.target.files[0],text=await CalendarICS.readFile(file);if(file.name.toLowerCase().endsWith('.ics')){const incoming=importICS(text);if(confirm(`匯入 ${incoming.length} 個 iCalendar 行程？相同 ID 將更新。`)){const merged=new Map(events.map(e=>[e.id,e]));incoming.forEach(e=>merged.set(e.id,e));events=[...merged.values()];save();render();toast('iCalendar 已匯入')}}else{const data=JSON.parse(text),incoming=Array.isArray(data)?data:data.events;if(!Array.isArray(incoming)||incoming.some(e=>!e.title||!e.date))throw Error();if(confirm(`匯入 ${incoming.length} 個行程？相同 ID 的行程將更新。`)){const map=new Map(events.map(e=>[e.id,e]));incoming.forEach(e=>map.set(e.id||crypto.randomUUID(),e));events=[...map.values()];if(data.localization){Object.assign(LocalCalendar.settings,LocalCalendar.normalize(data.localization));localStorage.setItem('lifetempo.locale',JSON.stringify(LocalCalendar.settings))}if(data.tasks)tasks=data.tasks;if(data.calendars)calendars=data.calendars;if(data.inviteChannels)inviteChannels=data.inviteChannels;if(data.categories){COLORS={...DEFAULT_COLORS,...data.categories};localStorage.setItem('lifetempo.categories',JSON.stringify(COLORS))}save();saveTasks();saveCalendars();saveInviteChannels();render();toast('資料已匯入')}}}catch{toast('檔案格式不正確')}};if($('#newTask')){$('#addTask').onclick=addTask;$('#newTask').onkeydown=e=>{if(e.key==='Enter')addTask()};document.querySelectorAll('[data-taskplan]').forEach(el=>el.onclick=()=>scheduleTask(el.dataset.taskplan));document.querySelectorAll('[data-taskcheck]').forEach(el=>el.onchange=()=>{tasks=tasks.map(t=>t.id===el.dataset.taskcheck?{...t,done:el.checked}:t);saveTasks();render()});document.querySelectorAll('[data-taskdelete]').forEach(el=>el.onclick=()=>{tasks=tasks.filter(t=>t.id!==el.dataset.taskdelete);saveTasks();render()})}if($('#timezone'))$('#timezone').onchange=e=>{selectedTz=e.target.value;localStorage.setItem('lifetempo.timezone',selectedTz);render();syncAndroidWidgets()};if($('#enableNotifications'))$('#enableNotifications').onclick=async()=>{if(!('Notification'in window)){toast('瀏覽器不支援通知');return}const p=await Notification.requestPermission();$('#notifyStatus').textContent=`通知權限：${p}`;if(p==='granted')toast('通知權限已啟用；需保持 App 開啟才能提醒')};if($('#themeSetting'))$('#themeSetting').onclick=toggleTheme;if($('#copyBooking'))$('#copyBooking').onclick=async()=>{try{await navigator.clipboard.writeText(location.href+'#booking');toast('預約頁連結已複製（僅此裝置）')}catch{prompt('複製預約頁連結',location.href+'#booking')}};if($('#bookingConfig'))$('#bookingConfig').onclick=()=>{let hours=prompt('請輸入可預約起始時間（24 小時制）','09:00');if(hours)toast('本機空檔依預設時段顯示，外部預約需部署後端')};document.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{const [date,time]=b.dataset.book.split('|');openModal(null,{title:'預約會議',date,start:time,end:`${pad((Number(time.slice(0,2))+1)%24)}:00`,category:'個人'})});if($('#naturalAdd'))$('#naturalAdd').onclick=openNaturalInput;if($('#aiPlanBtn'))$('#aiPlanBtn').onclick=openAIPlan;if($('#aiPlanNav'))$('#aiPlanNav').onclick=openAIPlan;if($('#createCalendar'))$('#createCalendar').onclick=createCalendar;if($('#addInviteChannel'))$('#addInviteChannel').onclick=addInviteChannel;if($('#clearCalendarFilter'))$('#clearCalendarFilter').onclick=()=>{calendarFilter='';render()}}
+function bind(){document.querySelectorAll('[data-view],[data-goview]').forEach(b=>b.onclick=()=>{view=b.dataset.view||b.dataset.goview;render();window.scrollTo(0,0);document.querySelector('.main')?.scrollTo?.(0,0)});document.querySelectorAll('[data-mini]').forEach(b=>b.onclick=()=>{cursor=parse(b.dataset.mini);render()});document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{category=b.dataset.cat;render()});document.querySelectorAll('[data-calendar]').forEach(b=>b.onclick=()=>{calendarFilter=calendarFilter===b.dataset.calendar?'':b.dataset.calendar;render()});document.querySelectorAll('[data-editcalendar]').forEach(b=>b.onclick=()=>editCalendar(b.dataset.editcalendar));document.querySelectorAll('[data-deletecalendar]').forEach(b=>b.onclick=()=>deleteCalendar(b.dataset.deletecalendar));document.querySelectorAll('[data-invitecalendar]').forEach(b=>b.onclick=()=>inviteToCalendar(b.dataset.invitecalendar));document.querySelectorAll('[data-copyinvite]').forEach(b=>b.onclick=()=>copyInvite(b.dataset.copyinvite));document.querySelectorAll('[data-copyjoin]').forEach(b=>b.onclick=()=>copyJoinLink(b.dataset.copyjoin));if($('#ownerMode'))$('#ownerMode').onclick=()=>{currentUser='我';localStorage.setItem('lifetempo.currentUser',currentUser);calendarFilter='';render()};document.querySelectorAll('[data-deleteinvite]').forEach(b=>b.onclick=()=>deleteInvitation(b.dataset.deleteinvite));document.querySelectorAll('[data-edit]').forEach(b=>{b.onclick=x=>{x.stopPropagation();let ev=events.find(e=>e.id===b.dataset.edit);if(ev?.icsData){const key=b.dataset.recurrence;const o=CalendarICS.expand(ev,b.dataset.occurrence,b.dataset.occurrence).find(o=>o.recurrenceKey===key);if(o)ev={...ev,...o,date:o.occurrence,endDate:o.occurrenceEndDate};openModal(ev)}else openModal(ev?.repeat&&ev.repeat!=='不重複'?{...ev,endDate:CalendarCore.endDate(ev,b.dataset.occurrence),seriesId:ev.id,occurrence:b.dataset.occurrence,date:b.dataset.occurrence}:ev)};b.ondragstart=x=>{x.dataTransfer.setData('text/event-id',b.dataset.edit)}});document.querySelectorAll('[data-dropdate]').forEach(el=>{el.ondragover=x=>x.preventDefault();el.ondrop=x=>{x.preventDefault();const id=x.dataTransfer.getData('text/task-id');if(id){const t=tasks.find(z=>z.id===id);if(t){const minutes=Math.min(22*60+45,Math.max(0,Math.round(((x.clientY-el.getBoundingClientRect().top)/57)*4)*15));openModal(null,{title:t.title,date:el.dataset.dropdate,start:pad(Math.floor(minutes/60))+':'+pad(minutes%60),end:pad(Math.floor((minutes+60)/60))+':'+pad(minutes%60),sourceTaskId:id})}}}});document.querySelectorAll('[data-day]').forEach(b=>b.onclick=x=>{if(x.target.closest('[data-edit]'))return;cursor=parse(b.dataset.day);view='日';render()});document.querySelectorAll('[data-month]').forEach(b=>b.onclick=()=>{cursor=new Date(cursor.getFullYear(),Number(b.dataset.month),1);view='月';render()});$('#add').onclick=()=>permissionFor({calendarId:calendarFilter||'personal'})==='read-only'?toast('唯讀行事曆不能新增行程'):openModal();if($('#addSide'))$('#addSide').onclick=$('#add').onclick;if($('#addMobile'))$('#addMobile').onclick=$('#add').onclick;if($('#today'))$('#today').onclick=()=>{cursor=parse(iso(new Date()));render()};const step=n=>{if(view==='月')cursor.setMonth(cursor.getMonth()+n);else if(view==='年')cursor.setFullYear(cursor.getFullYear()+n);else cursor.setDate(cursor.getDate()+n*(view==='日'?1:7));render()};if($('#prev'))$('#prev').onclick=()=>step(-1);if($('#next'))$('#next').onclick=()=>step(1);if($('#miniPrev'))$('#miniPrev').onclick=()=>{cursor.setMonth(cursor.getMonth()-1);render()};if($('#miniNext'))$('#miniNext').onclick=()=>{cursor.setMonth(cursor.getMonth()+1);render()};$('#search').oninput=x=>{query=x.target.value;const pos=x.target.selectionStart;render();$('#search').focus();$('#search').setSelectionRange(pos,pos)};if($('#attendeeFilter'))$('#attendeeFilter').onchange=x=>{attendeeFilter=x.target.value;render()};$('#theme').onclick=toggleTheme;if($('#manageCats'))$('#manageCats').onclick=manageCategories;if($('#icsExport'))$('#icsExport').onclick=exportICS;$('#export').onclick=()=>download(`lifetempo-backup-${iso(today)}.json`,JSON.stringify({version:2,exportedAt:new Date().toISOString(),events,tasks,categories:COLORS,calendars,inviteChannels,localization:LocalCalendar.settings},null,2),'application/json');$('#import').onclick=()=>$('#file').click();$('#file').onchange=async x=>{try{const file=x.target.files[0],text=await CalendarICS.readFile(file);if(file.name.toLowerCase().endsWith('.ics')){const incoming=importICS(text);if(confirm(`匯入 ${incoming.length} 個 iCalendar 行程？相同 ID 將更新。`)){const merged=new Map(events.map(e=>[e.id,e]));incoming.forEach(e=>merged.set(e.id,e));events=[...merged.values()];save();render();toast('iCalendar 已匯入')}}else{const data=JSON.parse(text),incoming=Array.isArray(data)?data:data.events;if(!Array.isArray(incoming)||incoming.some(e=>!e.title||!e.date))throw Error();if(confirm(`匯入 ${incoming.length} 個行程？相同 ID 的行程將更新。`)){const map=new Map(events.map(e=>[e.id,e]));incoming.forEach(e=>map.set(e.id||crypto.randomUUID(),e));events=[...map.values()];if(data.localization){Object.assign(LocalCalendar.settings,LocalCalendar.normalize(data.localization));localStorage.setItem('lifetempo.locale',JSON.stringify(LocalCalendar.settings))}if(data.tasks)tasks=data.tasks;if(data.calendars)calendars=data.calendars;if(data.inviteChannels)inviteChannels=data.inviteChannels;if(data.categories){COLORS={...DEFAULT_COLORS,...data.categories};localStorage.setItem('lifetempo.categories',JSON.stringify(COLORS))}save();saveTasks();saveCalendars();saveInviteChannels();render();toast('資料已匯入')}}}catch{toast('檔案格式不正確')}};if($('#newTask')){$('#addTask').onclick=addTask;$('#newTask').onkeydown=e=>{if(e.key==='Enter')addTask()};document.querySelectorAll('[data-taskplan]').forEach(el=>el.onclick=()=>scheduleTask(el.dataset.taskplan));document.querySelectorAll('[data-taskcheck]').forEach(el=>el.onchange=()=>{tasks=tasks.map(t=>t.id===el.dataset.taskcheck?{...t,done:el.checked}:t);saveTasks();render()});document.querySelectorAll('[data-taskdelete]').forEach(el=>el.onclick=()=>{tasks=tasks.filter(t=>t.id!==el.dataset.taskdelete);saveTasks();render()})}if($('#timezone'))$('#timezone').onchange=e=>{selectedTz=e.target.value;localStorage.setItem('lifetempo.timezone',selectedTz);render();syncAndroidWidgets()};if($('#enableNotifications'))$('#enableNotifications').onclick=async()=>{if(!('Notification'in window)){toast('瀏覽器不支援通知');return}const p=await Notification.requestPermission();$('#notifyStatus').textContent=`通知權限：${p}`;if(p==='granted')toast('通知權限已啟用；需保持 App 開啟才能提醒')};if($('#themeSetting'))$('#themeSetting').onclick=toggleTheme;if($('#copyBooking'))$('#copyBooking').onclick=async()=>{try{await navigator.clipboard.writeText(location.href+'#booking');toast('預約頁連結已複製（僅此裝置）')}catch{prompt('複製預約頁連結',location.href+'#booking')}};if($('#bookingConfig'))$('#bookingConfig').onclick=()=>{let hours=prompt('請輸入可預約起始時間（24 小時制）','09:00');if(hours)toast('本機空檔依預設時段顯示，外部預約需部署後端')};document.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{const [date,time]=b.dataset.book.split('|');openModal(null,{title:'預約會議',date,start:time,end:`${pad((Number(time.slice(0,2))+1)%24)}:00`,category:'個人'})});if($('#naturalAdd'))$('#naturalAdd').onclick=openNaturalInput;if($('#createCalendar'))$('#createCalendar').onclick=createCalendar;if($('#addInviteChannel'))$('#addInviteChannel').onclick=addInviteChannel;if($('#clearCalendarFilter'))$('#clearCalendarFilter').onclick=()=>{calendarFilter='';render()}}
 function addTask(){
   const title=$('#newTask').value.trim();if(!title){toast('請先輸入待辦描述');return;}
   const task={id:crypto.randomUUID(),title,due:$('#taskDue').value,done:false};
@@ -1027,8 +473,6 @@ function addHelpButtons(rootNode=document){
     theme:'切換深色與淺色外觀；設定頁也可選擇跟隨系統或調整主題色。',
     refreshLocalWeather:'重新取得所選城市的未來 7 天天氣預報；離線時會保留已快取的資料。',
     clearCalendarFilter:'清除目前行事曆篩選，重新顯示所有行事曆的行程。',
-    aiPlanBtn:'依日期、地點和需求產生行程建議；確認加入前仍可逐項編輯或刪除。',
-    aiPlanNav:'開啟 AI 行程規劃，可輸入需求、檢視建議並選擇要加入的行程。',
     naturalAdd:'用文字描述日期、時間、地點或參與者，解析後仍可在表單中修改。',
     add:'開啟新增行程表單；填妥資料後儲存即可加入目前行事曆。',
     addSide:'開啟新增行程表單；填妥資料後儲存即可加入目前行事曆。',
@@ -1044,21 +488,11 @@ function addHelpButtons(rootNode=document){
     systemTheme:'清除手動主題選擇，改依照作業系統的深色／淺色設定。',
     themeSetting:'切換深色或淺色主題。',
     bookingConfig:'設定可預約星期、每日時段與每段預約長度。',
-    saveAiKeys:'儲存 AI 供應商、模型與 API Key；設定只保存在此瀏覽器。',
     enableNotifications:'向瀏覽器請求通知權限，以便在 LifeTempo 開啟時顯示行程提醒。',
     actionCancel:'關閉此對話框並放棄尚未送出的變更。',
     cancel:'取消目前編輯並關閉表單；尚未儲存的變更不會保留。',
     delete:'刪除目前行程；刪除前請確認選取的是正確項目。',
     actionForm:'送出此表單並套用目前輸入的設定。',
-    aiGenerate:'依目前需求產生行程建議；完成後可檢查、修改，再決定是否加入行事曆。',
-    aiQuickBiz:'將 AI 需求快速填入工作日範本，可再調整內容。',
-    aiQuickTrip:'將 AI 需求快速填入旅行範本，可再調整內容。',
-    aiRegen:'使用目前需求重新產生行程建議。',
-    aiEditPrompt:'返回需求欄位修改規劃條件。',
-    aiAddOne:'在 AI 建議清單中新增一筆可編輯的行程。',
-    aiCancel:'關閉 AI 規劃視窗，不加入尚未確認的建議。',
-    aiBack:'返回 AI 規劃需求頁，修改規劃條件。',
-    aiConfirm:'將目前勾選的行程加入指定行事曆。'
   };
   const actionSelector='.nav button:not(.help-btn)';
   const buttons=[];
@@ -1069,7 +503,7 @@ function addHelpButtons(rootNode=document){
     const label=(button.getAttribute('aria-label')||button.title||button.textContent||'').replace(/\s+/g,' ').trim()||'此操作';
     const context=button.closest('.modal')?.querySelector('h2')?.textContent.trim()||button.closest('section,.card')?.querySelector('h2,h3')?.textContent.trim();
     let description=helpTexts[button.id];
-    if(button.matches('.nav [data-goview]'))description=({週:'切換至日曆，瀏覽日、週、月、年或清單行程。',待辦:'檢視、建立與管理待辦事項，可解析文字並直接到日曆安排時間。',預約:'查看可預約時段，連線服務後可發布忙碌時段並匯入預約。',共享:'建立共享行事曆、管理成員權限與邀請記錄。',共享行事曆:'瀏覽目前可共同存取的行事曆，並開啟所選行事曆查看行程。',設定:'調整時區、顯示方式、在地化、天氣與 AI 服務設定。'})[button.dataset.goview];
+    if(button.matches('.nav [data-goview]'))description=({週:'切換至日曆，瀏覽日、週、月、年或清單行程。',待辦:'檢視、建立與管理待辦事項，可解析文字並直接到日曆安排時間。',預約:'查看可預約時段，連線服務後可發布忙碌時段並匯入預約。',共享:'建立共享行事曆、管理成員權限與邀請記錄。',共享行事曆:'瀏覽目前可共同存取的行事曆，並開啟所選行事曆查看行程。',設定:'調整時區、顯示方式、在地化與天氣設定。'})[button.dataset.goview];
     if(button.hasAttribute('data-cat'))description=`篩選分類「${button.dataset.cat}」，只顯示符合此分類的行程。`;
     else if(button.hasAttribute('data-calendar'))description=`切換行事曆篩選，查看「${label}」所屬行事曆的行程。`;
     else if(button.hasAttribute('data-zone'))description=`將行事曆顯示時區切換為 ${button.dataset.zone}；行程會依新時區換算顯示。`;
@@ -1141,14 +575,11 @@ async function copyInvite(key){const [cid,iid]=key.split('|'),c=calendars.find(x
 function editCalendar(id){const c=calendars.find(x=>x.id===id);if(!c)return;openFormModal('共享行事曆設定',`<div class="field full"><label>行事曆名稱</label><input name="name" required value="${esc(c.name)}"></div><div class="field full"><label>分享狀態</label><div class="choice-grid">${[['personal-only','僅限個人'],['read-only','僅能檢視'],['full-access','可編輯與管理']].map(([v,l])=>`<label class="choice-btn ${c.permission===v?'selected':''}"><input type="radio" name="permission" value="${v}" ${c.permission===v?'checked':''}> ${l}</label>`).join('')}</div></div><div class="field full"><label>成員（以逗號分隔）</label><input name="members" value="${esc((c.members||[]).join(', '))}" placeholder="email@example.com"></div>`,`儲存`,fd=>{c.name=fd.get('name').trim();c.permission=fd.get('permission');c.members=fd.get('members').split(',').map(x=>x.trim()).filter(Boolean);saveCalendars();render()})}
 function deleteCalendar(id){const c=calendars.find(x=>x.id===id);if(!c||!confirm(`刪除「${c.name}」？此行事曆中的事件會移回個人行事曆。`))return;events=events.map(e=>e.calendarId===id?{...e,calendarId:'personal'}:e);calendars=calendars.filter(x=>x.id!==id);if(calendarFilter===id)calendarFilter='';save();saveCalendars();render()}
 function deleteInvitation(key){const [calendarId,invitationId]=key.split('|'),c=calendars.find(x=>x.id===calendarId),invitation=c?.invitations?.find(x=>x.id===invitationId);if(!c||!invitation)return;if(!confirm(`刪除對 ${invitation.person} 的邀請記錄？`))return;c.invitations=c.invitations.filter(x=>x.id!==invitationId);if(!c.invitations.some(x=>x.person===invitation.person))c.members=(c.members||[]).filter(x=>x!==invitation.person);saveCalendars();render();toast('邀請記錄已刪除')}
-function getDefaultAIProvider(){return globalThis.BrowserAI?.isSupported?.()?'browser':'gemini'}
-const defaultAISettings=JSON.parse(localStorage.getItem('lifetempo.aiKeys')||'{}');
-if(!defaultAISettings.provider||defaultAISettings.autoDetected){defaultAISettings.provider=getDefaultAIProvider();defaultAISettings.autoDetected=true;localStorage.setItem('lifetempo.aiKeys',JSON.stringify(defaultAISettings))}
 render();syncAndroidWidgets();
 handleInviteLink();
 function handleInviteLink(){const token=new URLSearchParams(location.hash.slice(1)).get('join');if(!token)return;const [cid,iid]=token.split('.'),c=calendars.find(x=>x.id===cid),i=c?.invitations?.find(x=>x.id===iid);if(!c||!i){toast('找不到這筆邀請；邀請資料目前只保存在寄件者裝置');return}root.insertAdjacentHTML('beforeend',`<div class="modal-wrap" id="joinWrap"><section class="modal"><h2>加入共享行事曆</h2><p>你受邀加入「${esc(c.name)}」</p><p>邀請對象：${esc(i.person)}</p><p>權限：<span class="pill">${permissionLabels[i.permission]}</span></p><p class="drag-hint">接受後，此瀏覽器會以受邀者身分開啟行事曆。</p><div class="modal-actions"><button class="cancel" id="declineJoin">稍後再說</button><button class="primary" id="acceptJoin">一鍵加入行事曆</button></div></section></div>`);$('#declineJoin').onclick=()=>{$('#joinWrap').remove();history.replaceState(null,'',location.pathname+location.search)};$('#acceptJoin').onclick=()=>{i.rsvp='已接受';i.acceptedAt=new Date().toISOString();currentUser=i.person;localStorage.setItem('lifetempo.currentUser',currentUser);saveCalendars();calendarFilter=c.id;view='週';history.replaceState(null,'',location.pathname+location.search);render();toast(`已加入「${c.name}」`)}}
-function bindSettingsControls(){const nameInput=$('#customProviderName'),endpointInput=$('#customEndpoint');if(nameInput&&endpointInput){let autoFilled=!endpointInput.value;endpointInput.addEventListener('input',()=>{autoFilled=false});const fill=()=>{const q=nameInput.value.trim().toLowerCase().replace(/\s+/g,'');if(!q||!autoFilled&&endpointInput.value)return;const hit=CUSTOM_ENDPOINTS.find(p=>{const n=p.name.toLowerCase().replace(/\s+/g,'');return n===q||n.startsWith(q)||q.startsWith(n.split('（')[0])});if(hit){endpointInput.value=hit.url;autoFilled=true}};nameInput.addEventListener('input',fill);nameInput.addEventListener('change',fill)}document.querySelectorAll('[data-clock]').forEach(b=>b.onclick=()=>{clockFormat=b.dataset.clock;localStorage.setItem('lifetempo.clockFormat',clockFormat);render()});document.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>{selectedTz=b.dataset.zone;localStorage.setItem('lifetempo.timezone',selectedTz);render();syncAndroidWidgets()});document.querySelectorAll('[data-fontsize]').forEach(b=>b.onclick=()=>{fontSize=b.dataset.fontsize;localStorage.setItem('lifetempo.fontSize',fontSize);document.documentElement.style.setProperty('--font-size',fontSize+'%');render()});
-if($('#autoAdjust')){$('#autoAdjust').onchange=()=>{if($('#autoAdjust').checked){localStorage.removeItem('lifetempo.fontSize');autoAdjustFontSize();toast('已啟用自動字體調整')}else{localStorage.setItem('lifetempo.fontSize',fontSize);toast('已關閉自動字體調整')}render()}};if($('#aiProviderSelect')){$('#aiProviderSelect').onchange=()=>{const provider=$('#aiProviderSelect').value;const providers=AI_PROVIDERS;const currentProvider=providers.find(p=>p.value===provider)||providers[0];$('#modelField').style.display=['custom','browser'].includes(provider)?'none':'block';$('#aiKeyField').style.display=provider==='browser'?'none':'block';$('#customProviderField').style.display=provider==='custom'?'block':'none';$('#customModelField').style.display=provider==='custom'?'block':'none';if(provider!=='custom'){$('#aiModelSelect').value=currentProvider.models[0]?.id||'';$('#aiModelOptions').innerHTML=currentProvider.models.map(m=>`<option value="${m.id}">${m.name}</option>`).join('')}};}if($('#saveAiKeys'))$('#saveAiKeys').onclick=()=>{const provider=$('#aiProviderSelect').value;const model=$('#aiModelSelect').value.trim();if(provider!=='custom'&&provider!=='browser'&&!model){toast('請輸入模型 ID');return}const aiKeys={provider,key:$('#aiKeyInput').value.trim(),model:provider==='custom'?$('#customModel').value.trim():model};if(provider==='custom'){aiKeys.providerName=$('#customProviderName').value.trim();aiKeys.endpoint=$('#customEndpoint').value.trim();if(!aiKeys.endpoint){toast('請輸入 API 端點 URL');return}if(!aiKeys.model){toast('請輸入模型名稱');return}}localStorage.setItem('lifetempo.aiKeys',JSON.stringify(aiKeys));toast('AI 設定已儲存');render()};if($('#enableNotifications'))$('#enableNotifications').onclick=()=>{if(!('Notification'in window)){toast('此瀏覽器不支援通知');return}Notification.requestPermission().then(p=>{$('#notifyStatus').textContent=`通知權限：${p}`;if(p==='granted')toast('通知已啟用')})};if($('#systemTheme'))$('#systemTheme').onclick=()=>{localStorage.removeItem('lifetempo.theme');dark=matchMedia('(prefers-color-scheme: dark)').matches;document.body.classList.toggle('dark',dark);document.documentElement.style.setProperty('--font-size',fontSize+'%');render()};if($('#themeSetting'))$('#themeSetting').onclick=toggleTheme;if($('#bookingConfig'))$('#bookingConfig').onclick=openBookingConfig;document.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{const [date,time,end]=b.dataset.book.split('|');openModal(null,{title:'預約會議',date,start:time,end,category:'個人'})})}
+function bindSettingsControls(){document.querySelectorAll('[data-clock]').forEach(b=>b.onclick=()=>{clockFormat=b.dataset.clock;localStorage.setItem('lifetempo.clockFormat',clockFormat);render()});document.querySelectorAll('[data-zone]').forEach(b=>b.onclick=()=>{selectedTz=b.dataset.zone;localStorage.setItem('lifetempo.timezone',selectedTz);render();syncAndroidWidgets()});document.querySelectorAll('[data-fontsize]').forEach(b=>b.onclick=()=>{fontSize=b.dataset.fontsize;localStorage.setItem('lifetempo.fontSize',fontSize);document.documentElement.style.setProperty('--font-size',fontSize+'%');render()});
+if($('#autoAdjust')){$('#autoAdjust').onchange=()=>{if($('#autoAdjust').checked){localStorage.removeItem('lifetempo.fontSize');autoAdjustFontSize();toast('已啟用自動字體調整')}else{localStorage.setItem('lifetempo.fontSize',fontSize);toast('已關閉自動字體調整')}render()}};if($('#enableNotifications'))$('#enableNotifications').onclick=()=>{if(!('Notification'in window)){toast('此瀏覽器不支援通知');return}Notification.requestPermission().then(p=>{$('#notifyStatus').textContent=`通知權限：${p}`;if(p==='granted')toast('通知已啟用')})};if($('#systemTheme'))$('#systemTheme').onclick=()=>{localStorage.removeItem('lifetempo.theme');dark=matchMedia('(prefers-color-scheme: dark)').matches;document.body.classList.toggle('dark',dark);document.documentElement.style.setProperty('--font-size',fontSize+'%');render()};if($('#themeSetting'))$('#themeSetting').onclick=toggleTheme;if($('#bookingConfig'))$('#bookingConfig').onclick=openBookingConfig;document.querySelectorAll('[data-book]').forEach(b=>b.onclick=()=>{const [date,time,end]=b.dataset.book.split('|');openModal(null,{title:'預約會議',date,start:time,end,category:'個人'})})}
 let firedReminders=new Set();
 function reminderOffset(label){if(label==='事件當下')return 0;const m=label.match(/提前\s*(\d+)\s*(分鐘|小時|天|週)/);if(!m)return null;return Number(m[1])*({分鐘:60000,小時:3600000,天:86400000,週:604800000}[m[2]])}
 function checkReminders(){if(!('Notification'in window)||Notification.permission!=='granted')return;const now=Date.now(),offsets=events.flatMap(e=>(e.reminders||[]).map(reminderOffset)).filter(n=>n!==null),from=new Date(now-2*86400000),to=new Date(now+Math.max(60000,...offsets)+2*86400000);for(const occ of expandEvents(from,to)){for(const r of occ.reminders||[]){const offset=reminderOffset(r);if(offset===null)continue;const [y,m,d]=occ.occurrence.split('-').map(Number),[h,min]=(occ.allDay?'00:00':occ.start||'09:00').split(':').map(Number),when=(occ.startInstant??CalendarCore.instant(occ.occurrence,occ.allDay?'00:00':occ.start||'09:00',occ.timezone||Intl.DateTimeFormat().resolvedOptions().timeZone))-offset,key=`${occ.id}:${occ.recurrenceKey||occ.occurrence}:${r}`;if(!firedReminders.has(key)&&when<=now&&when>now-60000){new Notification(occ.title,{body:`${r==='事件當下'?'現在開始':'即將開始'}${occ.place?' · '+occ.place:''}`,icon:'LifeTempo-Icons/windows/LifeTempo-512.png'});firedReminders.add(key)}}}}

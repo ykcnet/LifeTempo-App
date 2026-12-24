@@ -105,8 +105,9 @@ test('upcoming widget selects the nearest occurrence including all-day and empty
 
 test('Android app declares installable home-screen widgets',()=>{
   assert.match(gradle,/applicationId = "com\.ykcnet\.lifetempo"/);
-  // 版本升級時請同步更新此處（目前 versionCode 16 / 1.1.5）
-  assert.match(gradle,/versionCode = 16/);
+  // 版本升級時請同步更新此處（目前 versionCode 30 / 1.1.19）
+  assert.match(gradle,/versionCode = 30/);
+  assert.match(gradle,/versionName = "1\.1\.19"/);
   assert.match(gradle,/LIFETEMPO_SIGNING_KEYSTORE/);
   assert.match(manifest,/android:allowBackup="false"/);
   assert.match(manifest,/TodayEventsWidgetProvider/);

@@ -10,7 +10,7 @@ const read=path=>fs.readFileSync(new URL(path,root),'utf8');
 test('Pages build emits only the allowlisted static PWA files',()=>{
   execFileSync(process.execPath,['build-pages.mjs'],{cwd:new URL('.',import.meta.url)});
   const output=new URL('./_site/',root);
-  for(const file of ['.nojekyll','index.html','manifest.webmanifest','sw.js','ai-request.js','vendor/ical.js','LifeTempo-Icons/android/play-store-512.png','.well-known/assetlinks.json']) {
+  for(const file of ['.nojekyll','index.html','manifest.webmanifest','sw.js','vendor/ical.js','LifeTempo-Icons/android/play-store-512.png','.well-known/assetlinks.json']) {
     assert.equal(fs.existsSync(new URL(file,output)),true,file);
   }
   for(const file of ['server.mjs','data/owner-token','android/app/build.gradle.kts','localization-sources/tw-2027.csv']) {
@@ -18,10 +18,10 @@ test('Pages build emits only the allowlisted static PWA files',()=>{
   }
 });
 
-test('mobile keeps the AI planner entry and calendar navigation controls',()=>{
+test('mobile keeps calendar navigation controls and AI planning is removed',()=>{
   const html=read('index.html');
-  assert.match(html,/@media\(min-width:651px\)\{#aiPlanBtn,#aiPlanNav,#aiSettingsSection\{display:none!important\}/);
-  assert.match(html,/id="aiPlanBtn"/);
+  assert.doesNotMatch(html,/id="aiPlanBtn"|id="aiPlanNav"|id="aiImportNav"|id="aiSettingsSection"/);
+  assert.doesNotMatch(html,/AI 行程規劃|AI 行程匯入|AI 設定/);
   assert.match(html,/id="prev"/);
   assert.match(html,/id="today"/);
   assert.match(html,/id="next"/);
@@ -31,15 +31,6 @@ test('desktop hides bottom navigation while phone navigation remains fixed',()=>
   const html=read('index.html');
   assert.match(html,/@media\(min-width:651px\)\{\s*\.bottom-nav\{display:none!important\}\s*\.app\{padding-bottom:0\}\s*\}/);
   assert.match(html,/@media\(max-width:650px\)\{[\s\S]*?\.bottom-nav\{position:fixed;bottom:0/);
-});
-
-test('phone AI button imports a desktop plan while desktop keeps its AI planner',()=>{
-  const html=read('index.html'),enhancements=read('enhancements.js');
-  assert.match(html,/if\(\$\('#aiPlanBtn'\)\)\$\('#aiPlanBtn'\)\.onclick=openAIPlan/);
-  assert.match(html,/@media\(min-width:651px\)\{[\s\S]*?#aiImportNav\{display:flex!important\}/);
-  assert.match(enhancements,/'匯入桌面版 AI 規劃'/);
-  assert.match(enhancements,/const desktopAI=options\.desktopAI===true/);
-  assert.match(enhancements,/if\(desktopAI\)panel\.querySelector\('#wizardFile'\)\?\.click\(\)/);
 });
 
 test('mobile today/calendar/month navigation clears search and lands on the selected view',()=>{
@@ -84,17 +75,10 @@ test('mobile workspace menu exposes full feature names and category controls',()
   assert.match(read('index.html'),/function manageCategories\(\)/);
 });
 
-test('mobile hides AI settings only on phones and shared management actions remain visible',()=>{
-  const enhancements=read('enhancements.js'),styles=read('localization.css'),html=read('index.html');
-  const mobileCheck=enhancements.indexOf('const isMobileExperience');
-  const settingsCheck=Math.max(enhancements.indexOf("if(view==='設定') {\n    if(isMobileExperience())"),enhancements.indexOf("if(view==='設定') {\r\n    if(isMobileExperience())"));
-  assert.ok(mobileCheck>=0&&settingsCheck>mobileCheck);
-  assert.match(enhancements,/if\(view==='設定'\) \{\s*if\(isMobileExperience\(\)\)\{\s*const aiHeading=/);
-  assert.match(enhancements,/heading\.textContent\.trim\(\)==='AI 設定'/);
+test('mobile settings remove AI section and shared management actions remain visible',()=>{
+  const enhancements=read('enhancements.js'),styles=read('localization.css');
+  assert.doesNotMatch(enhancements,/AI 設定|androidAISetup|一鍵連線 AI/);
   assert.match(styles,/\.workspace-function \.main>\.tool-row:has\(#createCalendar\)\{display:flex!important;flex-wrap:wrap\}/);
-  assert.match(html,/\$\('#createCalendar'\)\)\$\('#createCalendar'\)\.onclick=createCalendar/);
-  assert.match(html,/\[data-invitecalendar\].*inviteToCalendar/);
-  assert.match(html,/\[data-editcalendar\].*editCalendar/);
 });
 
 test('calendar agenda shows category labels and clear today markers',()=>{
@@ -139,13 +123,11 @@ test('cross-device sync stays behind the authenticated server and leaves static 
   assert.doesNotMatch(read('build-pages.mjs'),/server\.mjs/);
 });
 
-test('Android AI setup uses the authenticated self-hosted backend',()=>{
-  assert.match(read('enhancements.js'),/id="androidAISetup"/);
-  assert.match(read('booking-client.js'),/async function connectAndroidAIBackend\(\)/);
-  assert.match(read('booking-client.js'),/function calendarAIEndpoint\(\)/);
-  assert.match(read('booking-client.js'),/function calendarAIHeaders\(\)/);
-  assert.match(read('server.mjs'),/nativeApiMethods\[url\.pathname\]/);
-  assert.match(read('server.mjs'),/req\.headers\.origin === androidAppOrigin && !authorized\(req\)/);
+test('Android AI backend is removed from booking client and server',()=>{
+  const client=read('booking-client.js'),server=read('server.mjs');
+  assert.doesNotMatch(client,/connectAndroidAIBackend|calendarAIEndpoint|calendarAIHeaders/);
+  assert.doesNotMatch(server,/\/api\/ai\/|AIPlanner|callLLM|generateMockPlan/);
+  assert.match(server,/nativeApiMethods\[url\.pathname\]/);
 });
 
 test('PWA manifest and Service Worker resolve within a repository subpath',()=>{

@@ -1,9 +1,26 @@
-# LifeTempo 1.1.16 voice hotfix
+# LifeTempo Android release tools
 
-The supplied installed baseline, `LifeTempo-release-v1.1.13.apk`, has versionCode 24 and the same release certificate as this repository. The earlier 1.1.6 artifact had versionCode 17 and could not update it.
+手機上最後由 patch 流程產出的 baseline 是 `LifeTempo-1.1.18-calendarfix.apk`（versionCode 29，versionName 1.1.18）。目前 repo checkout 的 Android 原始碼仍缺少 baseline 的原生語音與完整 widget 實作，因此不直接用 `android/` 全量重建；改由 baseline APK 替換網頁資產並保留其原生編碼。
 
-The repository is older than the supplied APK: it lacks its native speech integration and complete todo widget implementation. Do not replace the baseline's compiled native code with this checkout's output. Three unfinished Java files in this checkout also reference missing methods. Restoring the matching Android source remains necessary before the next full source build; this hotfix does not claim to repair those unfinished features.
+## 重建 release APK（目前流程）
 
-`Build-VoiceHotfix.ps1 -BaselineApk <absolute-path-to-1.1.13.apk>` preserves the baseline entries, changes the manifest to 1.1.16 / 27, updates the AI voice handler and injects the shared speech session controller for both natural and AI input in its existing HTML, aligns the APK and signs it with the existing release key. The patch fails if the baseline version or signing identity does not match. Passwords are decrypted only into process environment variables and cleared after signing.
+```powershell
+# 先載入 M 槽環境（JAVA_HOME / PATH）
+. M:\dev\tools\env.ps1
+.\release-tools\Rebuild-Release.ps1
+```
 
-The voice fix reconstructs final text from a session snapshot, preserves pre-recording text, ignores stale callbacks, and automatically reconnects after silence until explicit stop/cancel. Regression tests run against the actual patched HTML. Signature and ZIP alignment verification run after packaging. Device installation and microphone testing still require an attached Android device.
+- 預設 baseline：`android-apk-kit\output\LifeTempo-1.1.18-calendarfix.apk`
+- 預設輸出：`android-apk-kit\output\LifeTempo-1.1.19-release.apk`（versionCode 30，versionName 1.1.19）
+- 腳本會驗證 baseline 簽章指紋 `208672b8161fec806673848ec7136a2a39c2f95bb33a07528dc6faf8a37a5c25`，以 `bump-manifest-version.mjs` 修改 AndroidManifest.xml 版本，替換 baseline 內的網頁 assets（移除 `assets/ai-*`、補上 `assets/speech-session.js`），使用 `android-apk-kit\private\keys\lifetempo-release.keystore` 與 DPAPI secrets 重簽，最後執行簽章與 zipalign 驗證。
+- `Build-SyncFix.ps1` 與 `repack.js` 保留作為舊 baseline 的同步修正與重打包工具。
+- 舊的 `Build-VoiceHotfix.ps1`、`patch-release.mjs`、`natural-title.js` 依賴已移除的 AI 規劃語音區塊，已刪除（可從 git 歷史 `e5705a8` 找回）。
+
+## 簽章與祕密
+
+- `android-apk-kit\private` 已被 gitignore，不可提交。`lifetempo-release-secrets.json` 是 Windows DPAPI 加密，只能在目前 Windows 使用者下解密；若搬機器需重新匯入原始 `signing-key-info.txt` 與 keystore。
+- 同一把 release key 也用於 `C:\Users\user\App金鑰\signing.keystore`（證書指紋相同），可用於核對。
+
+## 長期修復
+
+目前仍是以 baseline patch 維持功能完整；長期應還原相符的 Android 原始碼、補齊原生語音與完整 todo widget，再改由 `android/` 全量建置。詳見 `HANDOFF.md`。

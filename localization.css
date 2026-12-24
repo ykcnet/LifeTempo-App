@@ -55,13 +55,11 @@
 .nav button .help-btn:hover{background:var(--purple);color:#fff;border-color:var(--purple)}
 .nav button .help-btn + .help-btn{display:none}
 /* Color differentiation for navigation buttons */
-.nav #aiPlanNav{background:linear-gradient(135deg,#f093fb22 0%,#f5576c22 100%);color:#f5576c;font-weight:600}
 .nav [data-goview="週"]{color:#6c5ce7}
 .nav [data-goview="待辦"]{color:#12b8bb}
 .nav [data-goview="預約"]{color:#ff777c}
 .nav [data-goview="共享"]{color:#70a7f9}
 .nav [data-goview="設定"]{color:#e4a849}
-body.dark .nav #aiPlanNav{background:linear-gradient(135deg,#f093fb33 0%,#f5576c33 100%);color:#ff8fa3}
 body.dark .nav [data-goview="週"]{color:#a99aef}
 body.dark .nav [data-goview="待辦"]{color:#a7eed5}
 body.dark .nav [data-goview="預約"]{color:#ffb2b8}

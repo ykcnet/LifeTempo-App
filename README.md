@@ -4,9 +4,9 @@
 
 ## 開啟預約服務
 
-Windows 使用者可雙擊 `啟動 LifeTempo.cmd`，以本機網址 `http://localhost:4174` 開啟並使用 AI 行程規劃（需 Node.js 24 以上）。在該網址的「行事曆設定」儲存 AI 供應商、模型與 API Key。直接開啟 `index.html` 無法連線 AI；AI 失敗時會保留需求並顯示原因，不再自動以通用範本代替。模型欄位可輸入供應商帳號目前可用的模型 ID。
+Windows 使用者可雙擊 `啟動 LifeTempo.cmd`，以本機網址 `http://localhost:4174` 開啟本機服務（需 Node.js 24 以上）。AI 行程規劃功能已移除，改由獨立的 SchedMyTour App 提供；LifeTempo 保留行事曆、待辦、預約、同步與語音／文字自然輸入。直接開啟 `index.html` 仍無法使用需要伺服器的功能。
 
-檔案模式與本機網址的瀏覽器資料各自保存。切換前請在舊頁面匯出 JSON，再於新網址匯入；API Key 需重新設定，JSON 備份不包含金鑰。
+檔案模式與本機網址的瀏覽器資料各自保存。切換前請在舊頁面匯出 JSON，再於新網址匯入。
 
 1. 在專案目錄執行 `node server.mjs`。
 2. 首次啟動時，將終端機顯示的 owner token 妥善保存；token 會存在被忽略的 `data/owner-token`，之後重啟仍可使用。
@@ -18,9 +18,7 @@ SQLite 預約資料與 owner token 儲存在 `data/`。外部成功預約會立�
 
 ## 手機與電腦同步
 
-Android App 可在「行事曆設定 → 手機與電腦同步」按「一鍵連線 AI」，沿用相同 HTTPS 伺服器與 owner token，自動選擇伺服器已設定的 AI provider。伺服器需設定如 `GEMINI_API_KEY` 的環境金鑰；若使用裝置內儲存的 API Key，規劃請求會經 HTTPS 傳送至該自架伺服器。owner token 僅保存在工作階段。Android WebView 不支援瀏覽器內建 AI。
-
-在「行事曆設定 → 手機與電腦同步」連線同一 LifeTempo 伺服器，輸入啟動服務時顯示的 owner token。手機瀏覽器與電腦需連到同一台伺服器；Android 原生 App 另需填可從手機連線的 HTTPS 伺服器網址。修改會自動同步行程、待辦、共享行事曆、分類、邀請管道、時區與時間格式。AI API Key、主題和瀏覽器通知權限不會同步。
+在「行事曆設定 → 手機與電腦同步」連線同一 LifeTempo 伺服器，輸入啟動服務時顯示的 owner token。手機瀏覽器與電腦需連到同一台伺服器；Android 原生 App 另需填可從手機連線的 HTTPS 伺服器網址。修改會自動同步行程、待辦、共享行事曆、分類、邀請管道、時區與時間格式。主題和瀏覽器通知權限不會同步。
 
 伺服器以 revision 防止舊資料覆蓋新資料；若兩端自上次同步後都修改，App 會暫停同步，提供「載入伺服器版」或「以本機資料覆蓋伺服器版」供確認。owner token 可讀寫該伺服器的私人日曆，請勿分享；區網 HTTP 僅限可信任網路，跨網路或 Android 原生 App 請使用 HTTPS。此功能是同一伺服器的裝置同步，不是帳號系統或多人權限服務。
 
@@ -49,12 +47,12 @@ Android App 可在「行事曆設定 → 手機與電腦同步」按「一鍵連
 - 搜尋獨立列出所有歷史及未來行程，重複系列只列一次。
 - 日／週提供 24 小時時間軸及待辦拖曳入口。拖曳依落點設定時間，儲存成功才完成待辦，取消保留任務。
 - 提醒支援自訂分鐘及全天行程，修正提前一天／一週提醒漏發；仍需要頁面開啟及瀏覽器通知權限。
-- AI 行程規劃會檢查指定日期範圍、行程彼此及已選擇避開的忙碌時段；發現衝突會提示重新規劃，不會把衝突安排帶入確認畫面。
+- AI 行程規劃、AI 設定與相關匯入／匯出已移除（改由 SchedMyTour 取代）。
 - 本機行程記錄來源時區，顯示時依選定時區換算，支援跨日及夏令時間；編輯使用來源時區。舊行程首次載入以裝置時區遷移。夏令時間不存在的時間不可儲存，重複的時鐘時間採較早的一次。全天行程不換日。
 - PDF、PNG、JPEG、WebP、GIF 附件可新增、移除、下載，每筆事件合計最多 1 MB；隨 JSON 備份保存。此功能為本機保存，未上傳雲端。
 - 系統深／淺色自動跟隨及三種主題重點色；手機版「更多」可前往預約、共享、設定。
 - PWA manifest 與 Service Worker：透過 localhost／HTTPS 成功載入一次後，可離線重新開啟。API、公開預約頁與授權資料不進入離線快取。直接開啟 file:// 不支援 Service Worker。
-- 預約每 15 秒背景輪詢匯入；重新連線後重試未成功的忙碌時段同步。另可選擇以 owner token 將日曆、待辦和共享設定同步至同一伺服器，採 revision 衝突保護，不會同步 AI API Key。事件編輯視窗可取消外部預約並釋放時段。
+- 預約每 15 秒背景輪詢匯入；重新連線後重試未成功的忙碌時段同步。另可選擇以 owner token 將日曆、待辦和共享設定同步至同一伺服器，採 revision 衝突保護。事件編輯視窗可取消外部預約並釋放時段。
 - ICS 匯出保留時區、每月第幾週、結束日期、排除日期與提醒，並支援中文長行折行；匯入支援本 App 輸出的這些欄位。ICS 事件以原始系列保存，支援跨日重複、EXDATE／RDATE、RECURRENCE-ID 單次改期與取消；JSON 可完整備份。
 
 驗證：`node --test --test-isolation=none calendar.test.mjs`（11 項）。涵蓋重複规则、時區／夏令時間、ICS 往返、篩選、提醒及預約忙碌時段。另已實際檢查瀏覽器新增表單、搜尋與手機設定入口；尚未進行正式多裝置、背景通知或生產部署驗收。
@@ -79,13 +77,13 @@ Android App 可在「行事曆設定 → 手機與電腦同步」按「一鍵連
 - 首次使用從空白行事曆開始，不自動加入範本或示範行程。可自行選取其他行事曆匯出的 iCalendar `.ics` 或 JSON 備份，確認後匯入；支援 JSON／ICS 匯出。
 - 行程資料、待辦、分類和主題預設保存在瀏覽器 `localStorage`；連線同步後，指定日曆資料會另存於使用者自架的 SQLite 伺服器。
 
-Android 原生 App 使用自己的 WebView 儲存空間，與 Chrome／PWA 資料分開；連線同一同步伺服器後可交換日曆資料。桌面 AI 規劃完成後，可在規劃結果按「匯出規劃給手機」；將 JSON 傳到手機，再按手機的「匯入桌面版 AI 規劃」選取檔案，預覽並確認後只匯入該批事件。Android 主畫面 Widget 顯示原生 App 內資料；App 本身不另設 Widget 管理頁。原生 App 使用 Android 系統檔案選擇器匯入 ICS／JSON。原生更新包固定使用 `com.ykcnet.lifetempo`，由本機環境變數提供 keystore 路徑與密碼，不得將密碼寫入版本庫。
+Android 原生 App 使用自己的 WebView 儲存空間，與 Chrome／PWA 資料分開；連線同一同步伺服器後可交換日曆資料。Android 主畫面 Widget 顯示原生 App 內資料；App 本身不另設 Widget 管理頁。原生 App 使用 Android 系統檔案選擇器匯入 ICS／JSON。原生更新包固定使用 `com.ykcnet.lifetempo`，由本機環境變數提供 keystore 路徑與密碼，不得將密碼寫入版本庫。
 
 ### PWABuilder APK
 
 GitHub Actions 會在推送 `master` 後執行 `node build-pages.mjs`，只發布 PWA 靜態白名單，再部署至 `https://ykcnet.github.io/LifeTempo-App/`。首次使用前，請在 GitHub repository 的 Settings → Pages 將 Build and deployment source 設為 GitHub Actions。部署成功後，可先檢查首頁、`manifest.webmanifest`、`sw.js` 與 manifest 中的 512 PNG 圖示，再將上述 HTTPS 網址輸入 [PWABuilder](https://www.pwabuilder.com/) 的 Package for Stores 流程。
 
-GitHub Pages 僅提供本機儲存的 PWA 前端；Node／SQLite 預約服務、伺服器 AI API 與 Google OAuth 設定不會隨靜態站部署。若要使用完整服務，需另行將後端安全部署至 HTTPS 主機並設定同源 API。使用 TWA 全螢幕體驗時，還需依 PWABuilder 產出的簽章憑證部署 `/.well-known/assetlinks.json`；簽章變更後須同步更新。
+GitHub Pages 僅提供本機儲存的 PWA 前端；Node／SQLite 預約服務與 Google OAuth 設定不會隨靜態站部署。若要使用完整服務，需另行將後端安全部署至 HTTPS 主機並設定同源 API。使用 TWA 全螢幕體驗時，還需依 PWABuilder 產出的簽章憑證部署 `/.well-known/assetlinks.json`；簽章變更後須同步更新。
 
 ### Android 主畫面 Widget
 
@@ -93,7 +91,7 @@ GitHub Pages 僅提供本機儲存的 PWA 前端；Node／SQLite 預約服務、
 
 Windows APK 建置工具、JDK、Gradle、Android SDK 與 LifeTempo 簽署金鑰的集中管理流程見 `android-apk-kit/README.md`。首次準備會下載工具鏈並要求使用者確認 Android SDK 授權；簽署金鑰密碼由 Windows DPAPI 保護。
 
-> **Android 版本注意**：目前 `android/app/build.gradle.kts` 仍是 1.1.5（versionCode 16），但手機安裝的是 1.1.17（28），且此 checkout 缺原生語音與完整 widget 實作；`release-tools/README.md` 說 APK 是以 baseline 1.1.13 patch 而來。不要直接用此 checkout 重建覆蓋手機版本，長期修復方案見 `HANDOFF.md`。
+> **Android 版本注意**：手機目前安裝 1.1.17（28），已用 1.1.18 baseline patch 重建 `LifeTempo-1.1.19-release.apk`（30；見 `release-tools/Rebuild-Release.ps1`）；`android/app/build.gradle.kts` 已同步為 1.1.19（30），但此 checkout 仍缺 baseline 的原生語音與完整 widget 實作，不要直接用 `android/` 全量重建覆蓋手機版本，長期修復方案見 `HANDOFF.md`。
 
 ## 尚需服務端或原生 App 的部分
 
@@ -113,7 +111,7 @@ Windows APK 建置工具、JDK、Gradle、Android SDK 與 LifeTempo 簽署金鑰
 
 ## 安全與資料
 
-未連線同步時，資料只保存在目前瀏覽器；啟用同步後，行程、待辦、共享設定與顯示偏好會傳送到使用者連線的 LifeTempo SQLite 伺服器，透過 owner token 驗證並以 revision 防止靜默覆蓋。AI API Key 不同步。清除瀏覽器儲存資料可能移除本機行程，請定期匯出 JSON 備份。匯入的 iCalendar/JSON 僅在使用者選檔後載入；事件文字及連結會經 HTML escaping 顯示。自架服務仍需妥善保護 owner token、HTTPS、伺服器備份與資料庫，並自行評估上線的隱私和可用性需求。
+未連線同步時，資料只保存在目前瀏覽器；啟用同步後，行程、待辦、共享設定與顯示偏好會傳送到使用者連線的 LifeTempo SQLite 伺服器，透過 owner token 驗證並以 revision 防止靜默覆蓋。清除瀏覽器儲存資料可能移除本機行程，請定期匯出 JSON 備份。匯入的 iCalendar/JSON 僅在使用者選檔後載入；事件文字及連結會經 HTML escaping 顯示。自架服務仍需妥善保護 owner token、HTTPS、伺服器備份與資料庫，並自行評估上線的隱私和可用性需求。
 
 ## 圖示素材
 

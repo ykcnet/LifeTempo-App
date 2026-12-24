@@ -1,4 +1,4 @@
-param([switch]$NoBrowser)
+﻿param([switch]$NoBrowser)
 $ErrorActionPreference = 'Stop'
 $baseUrl = 'http://127.0.0.1:4174'
 $browserUrl = 'http://localhost:4174'

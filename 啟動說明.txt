@@ -3,10 +3,11 @@ LifeTempo 啟動說明
 
 重要：請不要直接打開 index.html 檔案（會遇到 CORS，功能不完整）。
 
-一、桌面本機使用（AI 行程規劃，port 4174）
+一、桌面本機使用（port 4174）
 1. 雙擊「啟動 LifeTempo.cmd」（需要 Node.js 24+；M 槽環境會自動使用
    <drive>:\dev\tools\node\node.exe）。
 2. 開啟 http://localhost:4174。
+3. AI 行程規劃已移除（改由 SchedMyTour 提供）。
 
 二、手機同步／小秘書同步（port 4173 + ngrok）
 1. 自動：登入 Windows 後由 Startup 的 LifeTempo-autostart.vbs 啟動隱藏的

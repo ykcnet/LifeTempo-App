@@ -1,4 +1,4 @@
-# LifeTempo auto-start watchdog (portable)
+﻿# LifeTempo auto-start watchdog (portable)
 #
 # Runs hidden at logon (see autostart.vbs). Every N seconds:
 #   - TCP port (default 4173) not listening -> start server.mjs

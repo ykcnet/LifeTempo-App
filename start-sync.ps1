@@ -1,4 +1,4 @@
-# Manually start LifeTempo sync server + ngrok in two visible windows.
+﻿# Manually start LifeTempo sync server + ngrok in two visible windows.
 # Portable: paths and URL come from sync-config.ps1 / ngrok-url.txt.
 param()
 

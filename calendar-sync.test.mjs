@@ -48,24 +48,6 @@ test('owner calendar sync uses revisions and rejects stale writes',async t=>{
   assert.equal(preflight.headers.get('access-control-allow-origin'),nativeOrigin);
   const deniedOrigin=await fetch(base,{method:'OPTIONS',headers:{Origin:'https://untrusted.example'}});
   assert.equal(deniedOrigin.headers.get('access-control-allow-origin'),null);
-  const aiEndpoint=`http://127.0.0.1:${port}/api/ai/plan`;
-  const aiPreflight=await fetch(aiEndpoint,{method:'OPTIONS',headers:{Origin:nativeOrigin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'}});
-  assert.equal(aiPreflight.status,204);
-  assert.equal(aiPreflight.headers.get('access-control-allow-origin'),nativeOrigin);
-  assert.match(aiPreflight.headers.get('access-control-allow-methods'),/POST/);
-  const aiDeniedOrigin=await fetch(aiEndpoint,{method:'OPTIONS',headers:{Origin:'https://untrusted.example','Access-Control-Request-Method':'POST'}});
-  assert.equal(aiDeniedOrigin.headers.get('access-control-allow-origin'),null);
-  const aiUnauthorized=await fetch(aiEndpoint,{method:'POST',headers:{Origin:nativeOrigin,'Content-Type':'application/json'},body:'{}'});
-  assert.equal(aiUnauthorized.status,401);
-  const aiStatusUrl=`http://127.0.0.1:${port}/api/ai/status`;
-  const statusPreflight=await fetch(aiStatusUrl,{method:'OPTIONS',headers:{Origin:nativeOrigin,'Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'authorization'}});
-  assert.equal(statusPreflight.status,204);
-  assert.equal((await fetch(aiStatusUrl,{headers:{Origin:nativeOrigin}})).status,401);
-  const aiStatus=await fetch(aiStatusUrl,{headers:{Origin:nativeOrigin,Authorization:`Bearer ${token}`}});
-  assert.equal(aiStatus.status,200);
-  const aiStatusBody=await aiStatus.json();
-  assert.equal(typeof aiStatusBody.providerKeys.gemini,'boolean');
-  assert.ok(aiStatusBody.providers.gemini);
   const initial=await fetch(base,{headers:{Authorization:headers.Authorization}});
   assert.equal(initial.status,200);
   assert.deepEqual(await initial.json(),{revision:0,state:null,updatedAt:null});
@@ -126,31 +108,10 @@ function setupClientSync(){
 test('native clients require an HTTPS sync server while web clients use their current origin',()=>{
   const client=setupClientSync();
   assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'http://localhost:4173/api/owner/calendar-sync');
-  assert.equal(vm.runInContext('calendarAIEndpoint()',client.context),'/api/ai/plan');
   vm.runInContext(`window.LifeTempoWidget={};localStorage.setItem('lifetempo.calendarSyncServerUrl','http://192.168.1.5:4173')`,client.context);
   assert.throws(()=>vm.runInContext('calendarSyncEndpoint()',client.context),/必須使用 HTTPS/);
-  assert.throws(()=>vm.runInContext('calendarAIEndpoint()',client.context),/必須使用 HTTPS/);
   vm.runInContext(`localStorage.setItem('lifetempo.calendarSyncServerUrl','https://calendar.example.com')`,client.context);
   assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'https://calendar.example.com/api/owner/calendar-sync');
-  assert.equal(vm.runInContext('calendarAIEndpoint()',client.context),'https://calendar.example.com/api/ai/plan');
-  assert.equal(vm.runInContext('calendarAIHeaders().Authorization',client.context),'Bearer sync-test-token');
-});
-
-test('one-button Android AI setup reuses the server connection and selects its configured provider',async()=>{
-  const client=setupClientSync(),requests=[];
-  client.context.window.LifeTempoWidget={};
-  client.context.localStorage.setItem('lifetempo.calendarSyncServerUrl','https://calendar.example.com');
-  client.context.fetch=async(url,options)=>{
-    requests.push({url:String(url),options});
-    return {ok:true,status:200,json:async()=>({configured:true,providerKeys:{gemini:true},providers:{gemini:{configured:true,models:[{id:'gemini-2.5-flash'}]}}})};
-  };
-  assert.equal(await client.context.connectAndroidAIBackend(),true);
-  assert.equal(requests[0].url,'https://calendar.example.com/api/ai/status');
-  assert.equal(requests[0].options.headers.Authorization,'Bearer sync-test-token');
-  assert.equal(JSON.parse(client.context.localStorage.getItem('lifetempo.aiKeys')).provider,'gemini');
-  assert.equal(JSON.parse(client.context.localStorage.getItem('lifetempo.aiKeys')).model,'gemini-2.5-flash');
-  assert.equal(client.context.sessionStorage.getItem('lifetempo.calendarSyncToken'),'sync-test-token');
-  assert.equal(client.context.localStorage.getItem('lifetempo.calendarSyncToken'),null);
 });
 
 test('fresh devices pull server data even when their device timezone differs',async()=>{

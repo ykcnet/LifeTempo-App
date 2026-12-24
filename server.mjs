@@ -1,4 +1,3 @@
-import './ai-planner.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,15 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY || process.env.LIFETEMPO_OPENAI_KEY || '';
-const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY || process.env.LIFETEMPO_OPENROUTER_KEY || '';
-const ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || process.env.LIFETEMPO_ANTHROPIC_KEY || '';
-const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.LIFETEMPO_GEMINI_KEY || '';
-const DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY || process.env.LIFETEMPO_DEEPSEEK_KEY || '';
-const GROQ_API_KEY = process.env.GROQ_API_KEY || process.env.LIFETEMPO_GROQ_KEY || '';
-const COHERE_API_KEY = process.env.COHERE_API_KEY || process.env.LIFETEMPO_COHERE_KEY || '';
-const MISTRAL_API_KEY = process.env.MISTRAL_API_KEY || process.env.LIFETEMPO_MISTRAL_KEY || '';
-const TOGETHER_API_KEY = process.env.TOGETHER_API_KEY || process.env.LIFETEMPO_TOGETHER_KEY || '';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const dataDir = process.env.LIFETEMPO_DATA_DIR || path.join(root, 'data');
@@ -82,9 +72,7 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const androidAppOrigin = 'https://appassets.androidplatform.net';
   const nativeApiMethods = {
-    '/api/owner/calendar-sync': 'GET, PUT, OPTIONS',
-    '/api/ai/status': 'GET, OPTIONS',
-    '/api/ai/plan': 'POST, OPTIONS'
+    '/api/owner/calendar-sync': 'GET, PUT, OPTIONS'
   };
   if (nativeApiMethods[url.pathname] && req.headers.origin === androidAppOrigin) {
     res.setHeader('Access-Control-Allow-Origin', androidAppOrigin);
@@ -98,34 +86,6 @@ const server = http.createServer(async (req, res) => {
   }
   try {
     if (req.method === 'GET' && url.pathname === '/api/health') return json(res, 200, { ok: true });
-    if (req.method === 'GET' && url.pathname === '/api/ai/status') {
-      if (req.headers.origin === androidAppOrigin && !authorized(req)) return json(res, 401, { error: 'owner token 無效或尚未連線' });
-      const hasGemini = !!GEMINI_API_KEY;
-      const hasOpenAI = !!OPENAI_API_KEY;
-      const hasOpenRouter = !!OPENROUTER_API_KEY;
-      const hasAnthropic = !!ANTHROPIC_API_KEY;
-      const hasDeepSeek = !!DEEPSEEK_API_KEY;
-      const hasGroq = !!GROQ_API_KEY;
-      const hasCohere = !!COHERE_API_KEY;
-      const hasMistral = !!MISTRAL_API_KEY;
-      const hasTogether = !!TOGETHER_API_KEY;
-      return json(res, 200, {
-        configured: !!(hasGemini || hasOpenAI || hasOpenRouter || hasAnthropic || hasDeepSeek || hasGroq || hasCohere || hasMistral || hasTogether),
-        providerKeys: {gemini:hasGemini,openai:hasOpenAI,openrouter:hasOpenRouter,anthropic:hasAnthropic,deepseek:hasDeepSeek,groq:hasGroq,cohere:hasCohere,mistral:hasMistral,together:hasTogether},
-        providers: {
-          openai: { configured: hasOpenAI, models: [ {id:'gpt-4o-mini', name:'GPT-4o mini', free:false, desc:'輕量快速，結構化輸出穩定'} ] },
-          openrouter: { configured: hasOpenRouter, models: [ {id:'openai/gpt-4o-mini', name:'GPT-4o mini (OpenRouter)', free:false, desc:'透過 OpenRouter 介接'}, {id:'google/gemini-flash-1.5b', name:'Gemini Flash 1.5B (OpenRouter)', free:true, desc:'免費額度高，適合預算規劃'} ] },
-          anthropic: { configured: hasAnthropic, models: [ {id:'claude-3-haiku-20240307', name:'Claude 3 Haiku', free:false, desc:'思考流暢，長文整理強'} ] },
-          gemini: { configured: hasGemini, models: [ {id:'gemini-1.5-flash-latest', name:'Gemini 1.5 Flash', free:true, desc:'Google 免費額度高，中文優秀（預設免費）'}, {id:'gemini-2.0-flash-exp', name:'Gemini 2.0 Flash', free:true, desc:'最新版本，多模態更強'} ] }
-        }
-      });
-    }
-    if (req.method === 'POST' && url.pathname === '/api/ai/plan') {
-      if (req.headers.origin === androidAppOrigin && !authorized(req)) return json(res, 401, { error: 'owner token 無效或尚未連線' });
-      if (!allowBookingRequest(req)) return json(res, 429, { error: '請稍後再試' });
-      const body = await readJson(req);
-      return json(res, 200, await generatePlan(body));
-    }
     if (req.method === 'GET' && url.pathname.startsWith('/api/public/')) {
       const slug = decodeURIComponent(url.pathname.slice('/api/public/'.length));
       const published = getConfig(slug);
@@ -235,7 +195,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
       return html(res, 200, fs.readFileSync(path.join(root, 'index.html'), 'utf8'));
     }
-    if (req.method === 'GET' && ['/vendor/ical.js','/calendar-ics.js','/booking-client.js','/drive-config.js','/drive-sync-core.js','/drive-sync.js','/ai-request.js', '/ai-planner.js', '/ai-browser.js','/calendar-core.js','/enhancements.js','/sw.js','/manifest.webmanifest','/localization-data.js','/localization-core.js','/localization-client.js','/localization.css'].includes(url.pathname)) {
+    if (req.method === 'GET' && ['/vendor/ical.js','/calendar-ics.js','/booking-client.js','/drive-config.js','/drive-sync-core.js','/drive-sync.js','/calendar-core.js','/enhancements.js','/sw.js','/manifest.webmanifest','/localization-data.js','/localization-core.js','/localization-client.js','/localization.css'].includes(url.pathname)) {
       res.writeHead(200, { 'Content-Type': url.pathname.endsWith('.webmanifest') ? 'application/manifest+json' : url.pathname.endsWith('.css') ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
       return res.end(fs.readFileSync(path.join(root, url.pathname.slice(1)), 'utf8'));
     }
@@ -337,241 +297,6 @@ function bookingPage() {
   $('#date').onchange=loadSlots;$('#cancel').onclick=()=>$('#form').classList.add('hidden');$('#form').onsubmit=async e=>{e.preventDefault();if(!chosen)return;const form=new FormData(e.target);const r=await fetch('/api/book/'+encodeURIComponent(slug),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({date:chosen.date,start:chosen.start,name:form.get('name'),email:form.get('email'),note:form.get('note')})});const data=await r.json();if(r.ok){$('#form').classList.add('hidden');$('#slots').replaceChildren();$('#message').textContent='預約成功！請記下時間：'+data.booking.date+' '+data.booking.start+'–'+data.booking.end+'.';}else{$('#message').textContent=data.error||'預約未完成';loadSlots()}};init();
   </script></body></html>`;
 }
-
-function addDays(base, delta) {
-  const d = new Date(base);
-  d.setDate(d.getDate() + delta);
-  return d;
-}
-function isoDate(d) {
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-}
-
-async function callLLM(prompt, preferredProvider, preferredModel, apiKeys = {}) {
-  const providers = [
-    { key: 'openai', name:'OpenAI', apiKey: apiKeys.provider==='openai'?apiKeys.key:OPENAI_API_KEY, endpoint: 'https://api.openai.com/v1/chat/completions', defaultModel:'gpt-4o-mini', jsonMode:'response_format', free:false },
-    { key: 'openrouter', name:'OpenRouter', apiKey: apiKeys.provider==='openrouter'?apiKeys.key:OPENROUTER_API_KEY, endpoint: 'https://openrouter.ai/api/v1/chat/completions', defaultModel:'google/gemini-flash-1.5', jsonMode:'response_format', free:false },
-    { key: 'anthropic', name:'Anthropic', apiKey: apiKeys.provider==='anthropic'?apiKeys.key:ANTHROPIC_API_KEY, endpoint: 'https://api.anthropic.com/v1/messages', defaultModel:'claude-3-haiku-20240307', jsonMode:'system_instruction', free:false },
-    { key: 'gemini', name:'Gemini', apiKey: apiKeys.provider==='gemini'?apiKeys.key:GEMINI_API_KEY, endpoint: 'https://generativelanguage.googleapis.com/v1beta/models', defaultModel:'gemini-1.5-flash-latest', jsonMode:'mimeType', free:true },
-    { key: 'deepseek', name:'DeepSeek', apiKey: apiKeys.provider==='deepseek'?apiKeys.key:DEEPSEEK_API_KEY, endpoint: 'https://api.deepseek.com/v1/chat/completions', defaultModel:'deepseek-chat', jsonMode:'response_format', free:true },
-    { key: 'groq', name:'Groq', apiKey: apiKeys.provider==='groq'?apiKeys.key:GROQ_API_KEY, endpoint: 'https://api.groq.com/openai/v1/chat/completions', defaultModel:'llama-3.3-70b-versatile', jsonMode:'response_format', free:true },
-    { key: 'cohere', name:'Cohere', apiKey: apiKeys.provider==='cohere'?apiKeys.key:COHERE_API_KEY, endpoint: 'https://api.cohere.com/v1/chat', defaultModel:'command-r-plus', jsonMode:'none', free:false },
-    { key: 'mistral', name:'Mistral', apiKey: apiKeys.provider==='mistral'?apiKeys.key:MISTRAL_API_KEY, endpoint: 'https://api.mistral.ai/v1/chat/completions', defaultModel:'mistral-small-latest', jsonMode:'response_format', free:false },
-    { key: 'together', name:'Together', apiKey: apiKeys.provider==='together'?apiKeys.key:TOGETHER_API_KEY, endpoint: 'https://api.together.xyz/v1/chat/completions', defaultModel:'meta-llama/Llama-3.3-70B-Instruct-Turbo', jsonMode:'response_format', free:false }
-  ];
-
-  if (apiKeys.provider === 'custom' && apiKeys.key && apiKeys.endpoint && apiKeys.model) {
-    providers.push({
-      key: 'custom',
-      name: 'Custom',
-      apiKey: apiKeys.key,
-      endpoint: apiKeys.endpoint,
-      defaultModel: apiKeys.model,
-      jsonMode: 'response_format',
-      free: false
-    });
-  }
-
-  const provider = preferredProvider || 'free';
-  const order = provider === 'free'
-    ? [...providers].sort((a,b)=> (b.free?1:0) - (a.free?1:0))
-    : provider
-      ? [providers.find(p=>p.key===provider)].filter(Boolean)
-      : [...providers].sort((a,b)=> (b.free?1:0) - (a.free?1:0));
-
-  let failure='尚未設定所選 AI 的 API Key，請到「行事曆設定」儲存 AI 設定。';
-  for (const p of order) {
-    if (!p.apiKey) continue;
-    const modelId = preferredModel || p.defaultModel;
-    try {
-      if (p.key === 'openai' || p.key === 'openrouter' || p.key === 'custom' || p.key === 'deepseek' || p.key === 'groq' || p.key === 'mistral' || p.key === 'together') {
-        const resp = await fetch(p.endpoint, {
-          method: 'POST',
-          signal: AbortSignal.timeout(45000),
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${p.apiKey}` },
-          body: JSON.stringify({
-            model: modelId,
-            temperature: 0.6,
-            response_format: { type: 'json_object' },
-            messages: [{ role: 'user', content: prompt }]
-          })
-        });
-        if(!resp.ok) {
-          const reason=resp.status===401||resp.status===403?'API Key 無效或沒有使用權限':resp.status===429?'額度不足或請求過於頻繁':resp.status===404?'模型或 API 端點不存在':'請確認模型名稱與 API 設定';
-          throw new Error(p.name+' 回應 HTTP '+resp.status+'：'+reason+'。請在「行事曆設定」中修正。');
-        }
-        const data = await resp.json();
-        const content = data.choices?.[0]?.message?.content;
-        if (content) return { provider: p.key, model: modelId, content, freeTier: p.free || (p.key==='openrouter' && /gemini/i.test(modelId)) };
-      }
-      if (p.key === 'anthropic') {
-        const resp = await fetch(p.endpoint, {
-          method: 'POST',
-          signal: AbortSignal.timeout(45000),
-          headers: {
-            'Content-Type': 'application/json',
-            'x-api-key': p.apiKey,
-            'anthropic-version': '2023-06-01'
-          },
-          body: JSON.stringify({
-            model: modelId,
-            max_tokens: 2048,
-            system: '你是一個專業的繁體中文行程規劃助手。只可以回傳 JSON，不可有其他文字或解釋。',
-            messages: [{ role: 'user', content: prompt }]
-          })
-        });
-        if(!resp.ok) {
-          const reason=resp.status===401||resp.status===403?'API Key 無效或沒有使用權限':resp.status===429?'額度不足或請求過於頻繁':resp.status===404?'模型或 API 端點不存在':'請確認模型名稱與 API 設定';
-          throw new Error(p.name+' 回應 HTTP '+resp.status+'：'+reason+'。請在「行事曆設定」中修正。');
-        }
-        const data = await resp.json();
-        const text = data.content?.[0]?.text;
-        if (text) return { provider: p.key, model: modelId, content: text, freeTier: false };
-      }
-      if (p.key === 'gemini') {
-        const resp = await fetch(`${p.endpoint}/${encodeURIComponent(modelId)}:generateContent?key=${p.apiKey}`, {
-          method: 'POST',
-          signal: AbortSignal.timeout(45000),
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            generationConfig: { responseMimeType: 'application/json', temperature: 0.6 },
-            contents: [{ parts: [{ text: prompt }] }]
-          })
-        });
-        if(!resp.ok) {
-          const reason=resp.status===401||resp.status===403?'API Key 無效或沒有使用權限':resp.status===429?'額度不足或請求過於頻繁':resp.status===404?'模型或 API 端點不存在':'請確認模型名稱與 API 設定';
-          throw new Error(p.name+' 回應 HTTP '+resp.status+'：'+reason+'。請在「行事曆設定」中修正。');
-        }
-        const data = await resp.json();
-        const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (text) return { provider: p.key, model: modelId, content: text, freeTier: true };
-      }
-      if (p.key === 'cohere') {
-        const resp = await fetch(p.endpoint, {
-          method: 'POST',
-          signal: AbortSignal.timeout(45000),
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${p.apiKey}` },
-          body: JSON.stringify({
-            model: modelId,
-            temperature: 0.6,
-            message: prompt,
-            chat_history: [],
-            preamble: '你是一個專業的繁體中文行程規劃助手。只可以回傳 JSON，不可有其他文字或解釋。'
-          })
-        });
-        if(!resp.ok) {
-          const reason=resp.status===401||resp.status===403?'API Key 無效或沒有使用權限':resp.status===429?'額度不足或請求過於頻繁':resp.status===404?'模型或 API 端點不存在':'請確認模型名稱與 API 設定';
-          throw new Error(p.name+' 回應 HTTP '+resp.status+'：'+reason+'。請在「行事曆設定」中修正。');
-        }
-        const data = await resp.json();
-        const text = data.text;
-        if (text) return { provider: p.key, model: modelId, content: text, freeTier: false };
-      }
-      failure=p.name+' 未回傳有效的行程內容，請重試或更換模型。';
-    } catch (e) { failure=e.name==='TimeoutError'?'AI 回應逾時，請稍後重試。':e.message.startsWith(p.name+' 回應 HTTP ')?e.message:p.name+' 連線或回應異常，請確認 API 端點與網路。'; }
-  }
-  return {error:failure};
-}
-
-function generateMockPlan(body) {
-  const today = new Date();
-  const startStr = body.startDate || isoDate(addDays(today, 1));
-  const endStr = body.endDate || isoDate(addDays(today, 3));
-  const start = new Date(startStr + 'T00:00:00');
-  const end = new Date(endStr + 'T00:00:00');
-  const days = Math.max(1, Math.round((end - start) / 86400000) + 1);
-  const category = body.category || '工作';
-  const keywords = (body.description || body.prompt || '出差 開會').toLowerCase();
-  const place = body.location || '台北';
-
-  const templates = {
-    '旅遊': [
-      {title:'早餐與出發準備',start:'08:00',end:'09:00',category:'旅遊',place:'',notes:'確認今日路線、交通與隨身物品'},
-      {title:'前往上午景點',start:'09:00',end:'09:30',category:'旅遊',place:'',notes:'交通時間為範本預留，請依實際路線調整'},
-      {title:'上午景點遊覽',start:'09:30',end:'11:30',category:'旅遊',place:'',notes:'請填入想去的景點，並確認開放時間與預約需求'},
-      {title:'在地美食午餐與休息',start:'11:30',end:'13:30',category:'旅遊',place:'',notes:'預留用餐、排隊及午間休息時間'},
-      {title:'前往下午景點',start:'13:30',end:'14:00',category:'旅遊',place:'',notes:'請依景點距離與交通方式調整'},
-      {title:'下午景點與街區散步',start:'14:00',end:'17:00',category:'旅遊',place:'',notes:'安排鄰近景點與彈性休息，避免過度趕路'},
-      {title:'晚餐與自由活動',start:'17:30',end:'19:30',category:'旅遊',place:'',notes:'依體力安排在地美食或輕鬆散步'},
-      {title:'返回住宿／返程',start:'20:00',end:'21:00',category:'旅遊',place:'',notes:'依住宿地點或返程班次調整，保留交通緩衝'}
-    ],
-
-
-    '工作': [
-      { title: '早餐會議', start: '08:00', end: '09:00', category: '工作', place: '', notes: '與團隊簡單對齊進度' },
-      { title: '重點工作時間', start: '09:30', end: '12:00', category: '工作', place: '', notes: '深度工作，避免干擾' },
-      { title: '午餐', start: '12:00', end: '13:00', category: '個人', place: '', notes: '用餐與短暫休息' },
-      { title: '客戶會議', start: '14:00', end: '15:30', category: '工作', place: '', notes: '確認需求與進度' },
-      { title: '內部協調', start: '16:00', end: '17:30', category: '工作', place: '', notes: '跨部門事項跟進' },
-      { title: '運動放鬆', start: '18:30', end: '19:30', category: '健康', place: '', notes: '慢跑或健身' }
-    ],
-    '個人': [
-      { title: '起床與晨間', start: '07:00', end: '08:00', category: '個人', place: '', notes: '起床梳洗' },
-      { title: '早餐', start: '08:00', end: '09:00', category: '個人', place: '', notes: '' },
-      { title: '興趣活動', start: '09:30', end: '12:00', category: '個人', place: '', notes: '閱讀、學習或嗜好' },
-      { title: '午餐', start: '12:00', end: '13:30', category: '個人', place: '', notes: '' },
-      { title: '休閒時間', start: '14:00', end: '17:00', category: '個人', place: '', notes: '看電影、逛街或外出' },
-      { title: '晚餐', start: '18:00', end: '19:30', category: '家庭', place: '', notes: '與家人或朋友' },
-      { title: '睡前閱讀', start: '21:30', end: '22:30', category: '個人', place: '', notes: '放鬆準備就寢' }
-    ],
-    '家庭': [
-      { title: '全家早餐', start: '08:30', end: '09:30', category: '家庭', place: '', notes: '' },
-      { title: '家庭活動', start: '10:00', end: '12:00', category: '家庭', place: '', notes: '出門走走或聚會' },
-      { title: '午餐', start: '12:00', end: '13:30', category: '家庭', place: '', notes: '家庭聚餐' },
-      { title: '午後休憩', start: '14:00', end: '16:00', category: '家庭', place: '', notes: '小憩或自由活動' },
-      { title: '戶外活動', start: '16:30', end: '18:30', category: '健康', place: '', notes: '公園散步或運動' },
-      { title: '家庭晚餐', start: '19:00', end: '20:30', category: '家庭', place: '', notes: '共享時光' }
-    ],
-    '健康': [
-      { title: '晨間運動', start: '06:30', end: '07:30', category: '健康', place: '', notes: '慢跑、瑜珈或重訓' },
-      { title: '早餐', start: '08:00', end: '09:00', category: '個人', place: '', notes: '健康輕食' },
-      { title: '上午活動', start: '10:00', end: '12:00', category: '健康', place: '', notes: '爬山、打球或游泳' },
-      { title: '午餐', start: '12:30', end: '13:30', category: '個人', place: '', notes: '營養均衡' },
-      { title: '午覺休息', start: '14:00', end: '15:30', category: '個人', place: '', notes: '充足休息' },
-      { title: '晚間散步', start: '18:00', end: '19:00', category: '健康', place: '', notes: '飯後走一走' },
-      { title: '睡前伸展', start: '22:00', end: '22:30', category: '健康', place: '', notes: '放鬆肌肉' }
-    ]
-  };
-
-  const plan = [];
-  for (let i = 0; i < days; i++) {
-    const date = isoDate(addDays(start, i));
-    const tpl = templates[category] || templates['個人'];
-    for (const ev of tpl) {
-      plan.push({
-        id: `ai-${Date.now()}-${plan.length}`,
-        title: ev.title,
-        date,
-        start: ev.start,
-        end: ev.end,
-        category: ev.category,
-        place: ev.place || place,
-        notes: ev.notes,
-        allDay: false,
-        repeat: '不重複',
-        reminders: [],
-        attendees: [],
-        links: []
-      });
-    }
-  }
-
-  let summary = `這是為您規劃的 ${days} 天行程：\n`;
-  summary += `・從 ${startStr} 到 ${endStr}${place ? `，地點：${place}` : ''}\n`;
-  summary += `・主題：${category}，共 ${plan.length} 個行程建議\n`;
-  summary += `・每日依主題安排活動與休息\n`;
-  if (keywords.includes('出差')) summary += '・包含交通與會議緩衝時間\n';
-  if (keywords.includes('旅遊') || keywords.includes('旅行')) summary += '・包含觀光景點與休息時間\n';
-  summary += `\n您可以在下方調整、移除或新增行程，確認後即加入行事曆。`;
-
-  return {
-    mode: 'demo',
-    summary,
-    events: plan
-  };
-}
-
-async function generatePlan(body) { return AIPlanner.generatePlan(body, callLLM); }
 
 const port = Number(process.env.PORT) || 4173;
 server.listen(port, process.env.HOST || '0.0.0.0', () => {

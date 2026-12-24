@@ -44,9 +44,9 @@ test('packaged natural input stays open across silence and parses only on manual
   let parses=0;
   const node=id=>{if(!nodes.has(id))nodes.set(id,{value:'',textContent:'',remove(){},click(){this.onclick?.()}});return nodes.get(id)};
   class Native {constructor(){natives.push(this)}start(){}stop(){this.onend()}}
-  const ctx=vm.createContext({window:{SpeechRecognition:Native},$:node,root:{insertAdjacentHTML(){}},setTimeout:fn=>timers.push(fn),clearTimeout(){},toast(){},esc:String,formatTime:String,dedupeSpeechText:s=>s,parseNaturalLanguage(){parses++;return{title:'行程',date:'2026-10-29',start:'09:00',end:'10:00',attendees:[]}}});
+  const ctx=vm.createContext({window:{SpeechRecognition:Native},$:node,root:{insertAdjacentHTML(){}},setTimeout:fn=>timers.push(fn),clearTimeout(){},toast(){},esc:String,formatTime:String,dedupeSpeechText:s=>s,mergeSpeechFinal:(existing,raw)=>{const next=raw.split('，').filter((v,i,a)=>a.indexOf(v)===i).join('，');return next?existing+(existing?'，':'')+next:existing},parseNaturalLanguage(){parses++;return{title:'行程',date:'2026-10-29',start:'09:00',end:'10:00',attendees:[]}}});
   vm.runInContext(fs.readFileSync(new URL('./speech-session.js',import.meta.url),'utf8'),ctx);
-  const start=html.indexOf('function openNaturalInput()'),end=html.indexOf('const CUSTOM_ENDPOINTS',start);
+  const start=html.indexOf('function openNaturalInput()'),end=html.indexOf('function settingsView(',start);
   vm.runInContext(html.slice(start,end),ctx);ctx.openNaturalInput();node('#voiceInput').click();
   const result=Object.assign([{transcript:'明天下午三點開會'}],{isFinal:true});
   natives[0].onresult({results:[result,result,result,result]});

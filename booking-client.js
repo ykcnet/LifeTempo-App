@@ -53,69 +53,6 @@ function calendarSyncEndpoint(){
   return new URL(calendarSyncUrl,url).href;
 }
 
-function calendarAIEndpoint(){
-  if(!window.LifeTempoWidget)return '/api/ai/plan';
-  const endpoint=new URL(calendarSyncEndpoint());
-  endpoint.pathname='/api/ai/plan';
-  return endpoint.href;
-}
-
-function calendarAIHeaders(){
-  const headers={'Content-Type':'application/json'};
-  if(window.LifeTempoWidget){
-    const token=calendarSyncToken();
-    if(!token)throw Error('請先連線自架 AI 伺服器；到「行事曆設定」按「一鍵連線 AI」。');
-    headers.Authorization=`Bearer ${token}`;
-  }
-  return headers;
-}
-
-async function connectAndroidAIBackend(){
-  try{
-    const input=document.querySelector('#calendarSyncServerUrl');
-    let origin=(input?.value.trim()||localStorage.getItem(calendarSyncServerUrlKey)||'').replace(/\/$/,'');
-    if(!origin)origin=prompt('輸入自架 LifeTempo AI 伺服器 HTTPS 網址');
-    if(!origin)return false;
-    const url=new URL(origin);
-    if(url.protocol!=='https:'||url.username||url.password||url.search||url.hash||url.pathname!=='/')throw Error('Android AI 伺服器必須是 HTTPS 純網址，例如 https://calendar.example.com');
-    const nextOrigin=url.origin,changed=localStorage.getItem(calendarSyncServerUrlKey)!==nextOrigin;
-    if(changed){
-      localStorage.removeItem(calendarSyncRevisionKey);localStorage.removeItem(calendarSyncHashKey);
-      sessionStorage.removeItem(calendarSyncTokenKey);
-    }
-    localStorage.setItem(calendarSyncServerUrlKey,nextOrigin);
-    if(input)input.value=nextOrigin;
-    const token=changed?prompt('輸入自架 LifeTempo 伺服器的 owner token'):calendarSyncToken()||prompt('輸入自架 LifeTempo 伺服器的 owner token');
-    if(!token)return false;
-    const response=await fetch(new URL('/api/ai/status',url),{headers:{Authorization:`Bearer ${token}`}});
-    if(response.status===401)throw Error('owner token 無效，請確認伺服器 token 後重試');
-    if(!response.ok)throw Error(`連線 AI 伺服器失敗（HTTP ${response.status}）`);
-    const status=await response.json(),serverProviders=status.providers||{};
-    sessionStorage.setItem(calendarSyncTokenKey,token);
-    const settings=JSON.parse(localStorage.getItem('lifetempo.aiKeys')||'{}');
-    const currentProvider=settings.provider;
-    const clientKey=!!settings.key?.trim()&&currentProvider!=='browser';
-    const priority=['gemini','openai','openrouter','anthropic','deepseek','groq','cohere','mistral','together'];
-    const configured=name=>!!(serverProviders[name]?.configured||status.providerKeys?.[name]);
-    const provider=clientKey?currentProvider:configured(currentProvider)?currentProvider:priority.find(configured);
-    if(!provider){
-      const statusNode=document.querySelector('#androidAIStatus');
-      if(statusNode)statusNode.textContent='伺服器已連線，但尚未設定 AI API Key。請在伺服器設定 GEMINI_API_KEY 等 provider 金鑰，或在 AI 設定輸入 API Key。';
-      throw Error('伺服器已連線，但尚未設定 AI API Key。請在伺服器設定 GEMINI_API_KEY 等 provider 金鑰，或在 AI 設定輸入 API Key。');
-    }
-    const providerDefinition=typeof AI_PROVIDERS==='undefined'?null:AI_PROVIDERS.find(item=>item.value===provider);
-    const model=settings.provider===provider&&settings.model?settings.model:serverProviders[provider]?.models?.[0]?.id||providerDefinition?.models?.[0]?.id||'';
-    const nextSettings={...settings,provider,model};
-    if(settings.provider!==provider)nextSettings.key='';
-    localStorage.setItem('lifetempo.aiKeys',JSON.stringify(nextSettings));
-    toast(`AI 伺服器已連線，已選用 ${provider}`);
-    if(typeof render==='function')render();
-    const statusNode=document.querySelector('#androidAIStatus');
-    if(statusNode)statusNode.textContent=`已連線 · ${provider} · API Key 由自架伺服器提供或使用本機設定`;
-    return true;
-  }catch(error){toast(error.message||'AI 伺服器連線失敗');return false;}
-}
-
 async function connectCalendarSync(forceNewToken=false){
   if(window.LifeTempoDriveSync?.isConnected()){setCalendarSyncStatus('請先中斷 Google Drive 同步');return false;}
   sessionStorage.removeItem('lifetempo.serverSyncPaused');

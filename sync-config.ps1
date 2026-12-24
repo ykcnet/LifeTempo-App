@@ -1,4 +1,4 @@
-# Shared portable configuration for LifeTempo local sync scripts.
+﻿# Shared portable configuration for LifeTempo local sync scripts.
 # Repo layout assumption: <drive>:\dev\projects\lifetempo-app and <drive>:\dev\tools.
 # Overrides: LIFETEMPO_PORT, LIFETEMPO_HOST, LIFETEMPO_NGROK_URL,
 #            LIFETEMPO_NODE, LIFETEMPO_NGROK.
