@@ -1,6 +1,6 @@
 # LifeTempo-App HANDOFF
 
-最後更新：2026-12-25（Android 1.1.20 版本顯示與實機安裝、同步恢復）
+最後更新：2026-12-25（Android 1.1.21 版本顯示與實機安裝、同步恢復）
 
 ## 目前狀態
 
@@ -8,7 +8,7 @@
 - 已將 C: 的 `android-apk-kit` ignored 資產完整複製到 M:（private 4 檔、output 24+ 檔、toolchain 12338 檔、cache 7277 檔，位元組數一致，另新增重建輸出）。
 - `data/owner-token.bak-20261224` 已刪除；`data/owner-token` 內容未外流。
 - 已移除所有 AI 行程規劃功能（前端、後端、Android 一鍵連線、AI 匯入／匯出、測試、文件）。
-- 已以 1.1.18 baseline APK patch 重建 `android-apk-kit\output\LifeTempo-1.1.20-release.apk`（versionCode 31，同 release key 簽章，zipalign/簽章驗證通過）；`android/app/build.gradle.kts` 已同步為 1.1.20 / 31。
+- 已以 1.1.18 baseline APK patch 重建 `android-apk-kit\output\LifeTempo-1.1.21-release.apk`（versionCode 32，同 release key 簽章，zipalign/簽章驗證通過）；`android/app/build.gradle.kts` 已同步為 1.1.21 / 32。
 - 兩次 commit 已推上 `origin/master`（`e5705a8` 為同步腳本/文件/測試整理；本輪 AI 移除與重建另有一 commit，見 git log）。
 
 ## 測試
@@ -16,7 +16,7 @@
 - 指令：在 repo 根目錄執行 `M:\dev\tools\node\node.exe --test`（或 `. M:\dev\tools\env.ps1` 後 `node --test`）。
 - 目前結果：132 tests / 129 pass / 0 fail / 3 skipped，約 11 秒。
 - 之前卡住／跑數分鐘原因：`ai-browser.test.mjs` 有過時測試等待永不 resolve 的 Promise（對應 `5af37f2` 已移除的 timeout/abort race）；該檔案已隨 AI 功能移除。
-- 包裝後語音測試：`LIFETEMPO_TEST_HTML=<APK 抽出的 index.html> node --test speech-session.test.mjs`（6 pass），已驗證 1.1.20 APK 內的自然輸入語音流程。
+- 包裝後語音測試：`LIFETEMPO_TEST_HTML=<APK 抽出的 index.html> node --test speech-session.test.mjs`（6 pass），已驗證 1.1.21 APK 內的自然輸入語音流程。
 
 ## 架構總覽（AI 移除後）
 
@@ -32,16 +32,16 @@
 - 後端：移除 `import './ai-planner.js'`、各 AI API Key 常數、`/api/ai/status`、`/api/ai/plan`、`callLLM`、`generateMockPlan`、AI 靜態檔 allowlist。
 - Android 連線：移除 `booking-client.js` 的 `calendarAIEndpoint`／`calendarAIHeaders`／`connectAndroidAIBackend` 與同步面板的「一鍵連線 AI」。
 - 檔案刪除：`ai-browser.js`、`ai-browser.test.mjs`、`ai-plan.test.mjs`、`ai-planner.js`、`ai-request-core.js`、`ai-request.js`、`ai-request.test.mjs`、`build-ai-client.mjs`、`AI-version-audit.md`、`ai-button-verification.png`、`ai-plan-verification.png`、`speech-input.test.mjs`（測 AI 規劃語音）以及依賴 AI 語音區塊的舊 `release-tools/{Build-VoiceHotfix.ps1,patch-release.mjs,natural-title.js}`。
-- 測試更新：`pages.test.mjs`、`calendar-sync.test.mjs`、`desktop-speech.test.mjs`、`speech-session.test.mjs`、`android-widget.test.mjs`（versionCode 31 / 1.1.20）；`build-pages.mjs`、`sw.js`（cache v14）、`localization.css`、`.vscode/settings.json` 同步清理。
+- 測試更新：`pages.test.mjs`、`calendar-sync.test.mjs`、`desktop-speech.test.mjs`、`speech-session.test.mjs`、`android-widget.test.mjs`（versionCode 32 / 1.1.21）；`build-pages.mjs`、`sw.js`（cache v14）、`localization.css`、`.vscode/settings.json` 同步清理。
 - 文件：`README.md`、`AGENTS.md`、`手機安裝指南.md`、`啟動說明.txt`、`GOOGLE-DRIVE-SETUP.md`、`release-tools/README.md`、本檔。
 
 ## Android 重建結果
 
 - 手機目前安裝：`com.ykcnet.lifetempo` 1.1.17（versionCode 28）。
-- 重建方式：從 `LifeTempo-1.1.18-calendarfix.apk`（29）保留 baseline 原生 code，替換網頁 assets、移除 `assets/ai-*`、補入 `assets/speech-session.js`、版本改為 1.1.20 / 31，使用 release keystore 重簽。
+- 重建方式：從 `LifeTempo-1.1.18-calendarfix.apk`（29）保留 baseline 原生 code，替換網頁 assets、移除 `assets/ai-*`、補入 `assets/speech-session.js`、版本改為 1.1.21 / 32，使用 release keystore 重簽。
 - 工具：`release-tools/Rebuild-Release.ps1`、`release-tools/bump-manifest-version.mjs`；`Build-SyncFix.ps1`、`repack.js` 保留作為舊 baseline 工具。
-- 輸出：`M:\dev\projects\lifetempo-app\android-apk-kit\output\LifeTempo-1.1.20-release.apk`
-  - 驗證：`aapt2` package versionCode 31 / versionName 1.1.20；`apksigner` v2/v3 簽章有效，證書 SHA-256 `208672b8161fec806673848ec7136a2a39c2f95bb33a07528dc6faf8a37a5c25`；`zipalign -c 4` 通過；APK 無 `assets/ai-*`、有 `assets/speech-session.js`、index 無 AI UI。
+- 輸出：`M:\dev\projects\lifetempo-app\android-apk-kit\output\LifeTempo-1.1.21-release.apk`
+  - 驗證：`aapt2` package versionCode 32 / versionName 1.1.21；`apksigner` v2/v3 簽章有效，證書 SHA-256 `208672b8161fec806673848ec7136a2a39c2f95bb33a07528dc6faf8a37a5c25`；`zipalign -c 4` 通過；APK 無 `assets/ai-*`、有 `assets/speech-session.js`、index 無 AI UI。
 - 簽章 secrets 注意：從 `C:\Users\user\LifeTempo-App` 複製的舊 `lifetempo-release-secrets.json` 無法以目前 Windows 使用者解密；已改用 `C:\Users\user\android-apk-kit\private` 較新且可解密的 release secrets（原檔備份在 `M:\dev\backups\lifetempo-app-20261224-pre-ai-removal\old_*.json`）。keystore 與 `C:\Users\user\App金鑰\signing.keystore` 為同一把 key（雜湊相同）。archive secrets 仍為舊檔、目前無法解密，不影響 release 重建。
 - 未做：尚未用 adb 安裝到手機實機測試（目前流程只驗證打包、簽章、資產與 packaged 語音單元測試）。`android/` 全量 debug 建置成功，但 release 仍走 baseline patch；長期應補回相符 Android 原始碼後才改全量 release 建置。
 
@@ -54,13 +54,24 @@
 ## 2026-12-25 補充
 
 - 小秘書讀不到行事曆原因：Startup 的 VBS 啟動時 M 槽尚未就緒/未執行，導致 4173 與 ngrok 都沒在跑；已用 Startup VBS 啟動 watchdog，並將 Startup 與 repo 的 `autostart.vbs` 改成等待最多 2 分鐘直到 `autostart.ps1` 存在再啟動。現已驗證本機、ngrok 公開 `/api/health` 與使用手機小秘書 token 的 `/api/owner/calendar-sync` 皆正常（revision 1、298 events、9 tasks），手機小秘書 URL/token 與電腦一致。
-- 手機版仍看到 AI 行程匯入原因：手機原本安裝 1.1.18（versionCode 29）；新 APK 已用 adb 安裝成功，目前手機為 `com.ykcnet.lifetempo` 1.1.20（versionCode 31）。
-- 版本序顯示：新增 `version.json`、`app-version.js`、`build-app-version.mjs`；App 設定頁頂部與桌面側欄顯示 `App 版本：1.1.20（31）`，設定頁 `#appVersionInfo`。
+- 手機版仍看到 AI 行程匯入原因：手機原本安裝 1.1.18（versionCode 29）；新 APK 已用 adb 安裝成功，目前手機為 `com.ykcnet.lifetempo` 1.1.21（versionCode 32）。
+- 版本序顯示：新增 `version.json`、`app-version.js`、`build-app-version.mjs`；App 設定頁頂部與桌面側欄顯示 `App 版本：1.1.21（32）`，設定頁 `#appVersionInfo`。
 - APK 打包修正：PowerShell ZipArchive 會把 `resources.arsc` 壓成 deflate 造成 Android 11+ 拒裝；改由 `release-tools/repack-apk.mjs` 全 stored 重打包，再 zipalign/sign（已實機 adb install 成功）。
 - 測試：133 tests / 130 pass / 0 fail / 3 skipped。
 
+## 2026-12-25 手機版重疊與輸入法修正
+
+- 量測範圍：Playwright + Chrome 手機模擬（390x844、360x640、320x568、橫向 844x390），逐頁檢查週／日／月／年／清單／待辦／預約／共享／共享行事曆／設定與新增行程 modal。
+- 修正問題：
+  - 手機固定功能列在頁首；原本 modal 的 `bottom:57px` 與較高的 modal 會和上方功能列重疊、底部又留白。改為 modal 從 `--top-nav-h` 下方開始，底部扣掉 `--keyboard-inset` 與 `env(safe-area-inset-bottom)`，移除新增行程表單 inline `max-height:92vh`。
+  - 頁面與 modal 改用 `--app-height`（visualViewport）、加入 safe-area 上下 padding、top nav 左右 safe padding、scroll-padding-bottom；toast 也會避開鍵盤與底部安全區。
+  - `enhancements.js` 新增 `syncViewportMetrics` / `syncViewportLayout`：監聽 visualViewport resize/scroll、window resize/orientationchange、ResizeObserver 追蹤功能列高度、focusin 時把輸入框捲入可視範圍。
+  - 手機版各頁在捲到頂端時第一個內容距功能列底部有空間（390 寬：nav bottom 70 / first top 87）；modal 在一般狀態與模擬鍵盤（視口縮小或 overlay 鍵盤 260–300px）都維持在功能列下方、鍵盤上方；320px 也不橫向溢出。
+  - `android/app/src/main/java/com/lifetempo/app/MainActivity.java` 的未來全量建置來源也加入 IME inset 處理（目前 baseline patch APK 仍沿用 baseline Java，只能靠網頁 visualViewport 修正）。
+- 版本升為 1.1.21（versionCode 32），已重建並安裝到手機；App 內顯示 `App 版本：1.1.21（32）`。測試：134 tests / 131 pass / 0 fail / 3 skipped。
+
 ## 待決／後續
 
-1. 是否要將 `LifeTempo-1.1.20-release.apk` 安裝到手機測試（需連接裝置與使用者確認）。
+1. 是否要將 `LifeTempo-1.1.21-release.apk` 安裝到手機測試（需連接裝置與使用者確認）。
 2. 長期 Android 原始碼修復（原生語音、完整 widget 與 3 個未完成 Java 檔）仍可另案進行。
 3. `C:\Users\user\LifeTempo-App` 備份要保留多久由使用者決定。

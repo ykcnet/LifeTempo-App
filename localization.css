@@ -69,7 +69,7 @@ body:has(.modal-wrap) .app>.main{visibility:hidden}
 /* Keep the navigation outside the function overlay so it remains clickable. */
 @media(min-width:951px){.modal-wrap{left:calc(max(0px, (100vw - 1600px) / 2) + 248px)}}
 @media(min-width:651px) and (max-width:950px){.modal-wrap{left:205px}}
-@media(max-width:650px){.modal-wrap{bottom:57px}.bottom-nav{z-index:5}}
+@media(max-width:650px){.modal-wrap{top:var(--top-nav-h,64px);bottom:calc(var(--keyboard-inset,0px) + env(safe-area-inset-bottom,0px));padding:12px;place-items:center}.modal{max-height:100%;min-height:0}.bottom-nav{z-index:5}}
 
 .day-head.is-today{background:#e6f4f1!important}
 .day-head.is-today strong,.month-cell.is-today .month-day{background:#138a91!important;color:#fff!important;border-radius:50%;min-width:32px;min-height:32px;display:inline-flex;align-items:center;justify-content:center}

@@ -27,6 +27,17 @@ test('version.json, app-version.js, gradle and UI stay aligned',()=>{
   assert.match(html,/id="appVersionInfo"/);
 });
 
+test('mobile layout reserves nav, safe-area and keyboard space for pages and modals',()=>{
+  const html=read('index.html'),enhancements=read('enhancements.js'),css=read('localization.css');
+  assert.match(html,/\.modal-wrap\{top:var\(--top-nav-h,64px\);bottom:calc\(var\(--keyboard-inset,0px\)/);
+  assert.match(html,/scroll-padding-bottom:calc\(max\(16px,env\(safe-area-inset-bottom\)\) \+ var\(--keyboard-inset,0px\)\)/);
+  assert.doesNotMatch(css,/\.modal-wrap\{bottom:57px\}/);
+  assert.match(enhancements,/function syncViewportMetrics\(\)/);
+  assert.match(enhancements,/visualViewport/);
+  assert.match(enhancements,/keepFocusedFieldVisible/);
+  assert.match(enhancements,/ResizeObserver/);
+});
+
 test('mobile keeps calendar navigation controls and AI planning is removed',()=>{
   const html=read('index.html');
   assert.doesNotMatch(html,/id="aiPlanBtn"|id="aiPlanNav"|id="aiImportNav"|id="aiSettingsSection"/);

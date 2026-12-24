@@ -222,12 +222,52 @@ render = function () {
   syncTopNavHeight();
   applyAccent();
 };
+let viewportSyncQueued=false,navResizeObserver=null;
 function syncTopNavHeight(){
   const nav=document.querySelector('.bottom-nav');
   if(!nav||!window.matchMedia?.('(max-width:650px)').matches)return;
-  document.documentElement.style.setProperty('--top-nav-h',Math.ceil(nav.getBoundingClientRect().height)+'px');
+  const height=Math.ceil(nav.getBoundingClientRect().height);
+  document.documentElement.style.setProperty('--top-nav-h',height+'px');
+  if(window.ResizeObserver&&navResizeObserver?.target!==nav){
+    navResizeObserver?.disconnect();
+    navResizeObserver=new ResizeObserver(()=>syncViewportLayout());
+    navResizeObserver.target=nav;
+    navResizeObserver.observe(nav);
+  }
 }
-window.addEventListener('resize',syncTopNavHeight);
+function syncViewportMetrics(){
+  const root=document.documentElement,vv=window.visualViewport;
+  const layoutHeight=window.innerHeight||root.clientHeight||0;
+  const height=vv?Math.round(vv.height):layoutHeight;
+  const offsetTop=vv?Math.max(0,Math.round(vv.offsetTop)):0;
+  const keyboard=Math.max(0,Math.round(layoutHeight-height-offsetTop));
+  root.style.setProperty('--app-height',height+'px');
+  root.style.setProperty('--keyboard-inset',keyboard+'px');
+  root.classList.toggle('keyboard-open',keyboard>120);
+}
+function syncViewportLayout(){
+  if(viewportSyncQueued)return;
+  viewportSyncQueued=true;
+  requestAnimationFrame(()=>{viewportSyncQueued=false;syncTopNavHeight();syncViewportMetrics();});
+}
+function keepFocusedFieldVisible(){
+  const active=document.activeElement;
+  if(!active?.matches?.('input,textarea,select,[contenteditable="true"]'))return;
+  const rect=active.getBoundingClientRect();
+  const vv=window.visualViewport;
+  const top=(vv?.offsetTop||0)+4, bottom=(vv?.offsetTop||0)+(vv?.height||window.innerHeight)-4;
+  if(rect.top<top||rect.bottom>bottom)active.scrollIntoView({block:'center',inline:'nearest'});
+}
+window.addEventListener('resize',syncViewportLayout);
+window.addEventListener('orientationchange',syncViewportLayout);
+window.addEventListener('load',syncViewportLayout);
+window.visualViewport?.addEventListener('resize',()=>{syncViewportLayout();setTimeout(keepFocusedFieldVisible,80)});
+window.visualViewport?.addEventListener('scroll',syncViewportLayout);
+document.addEventListener('focusin',event=>{
+  if(!(event.target instanceof Element)||!event.target.matches('input,textarea,select,[contenteditable="true"]'))return;
+  setTimeout(()=>{syncViewportLayout();keepFocusedFieldVisible();},220);
+});
+document.addEventListener('focusout',()=>setTimeout(syncViewportLayout,120));
 function applyAccent(){const accent=localStorage.getItem('lifetempo.accent');if(/^#[a-f\d]{6}$/i.test(accent||''))document.documentElement.style.setProperty('--purple',accent);}
 
 const originalOpenModal = openModal;
