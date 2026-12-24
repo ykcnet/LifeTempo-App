@@ -1,5 +1,5 @@
 // Same-origin bridge between the offline-first calendar and the booking API.
-// The owner token is kept in sessionStorage and never sent to public booking pages.
+// The owner token is persisted locally for this device and never sent to public booking pages.
 document.addEventListener('click', event => {
   const button = event.target.closest('#connectBookingService,#publishBookingService,#copyPublicBooking,#configureBooking');
   if (!button) return;
@@ -14,15 +14,16 @@ async function connectBookingService() {
     toast('請先執行 node server.mjs，再透過 http://localhost:4173 開啟 LifeTempo');
     return;
   }
-  const token = prompt('貼上啟動伺服器時顯示的 LifeTempo owner token');
+  const token = ((document.querySelector('#calendarSyncToken')?.value||'').trim()) || calendarSyncToken() || prompt('貼上啟動伺服器時顯示的 LifeTempo owner token');
   if (!token) return;
   try {
-    const response = await fetch('/api/owner/config', { headers: { Authorization: `Bearer ${token}` } });
+    const response = await fetch('/api/owner/config', { headers: { 'ngrok-skip-browser-warning':'1',Authorization: `Bearer ${token}` } });
     if (!response.ok) throw new Error();
     const config = await response.json();
     sessionStorage.setItem('lifetempo.bookingTimezone',config.timezone);
     sessionStorage.setItem('lifetempo.ownerToken', token);
     sessionStorage.setItem(calendarSyncTokenKey, token);
+    localStorage.setItem(calendarSyncTokenKey, token);
     bookingSlug = config.slug;
     sessionStorage.setItem('lifetempo.bookingSlug', bookingSlug);
     const syncReady=await syncCalendarData({silent:true});
@@ -38,17 +39,23 @@ const calendarSyncServerUrlKey='lifetempo.calendarSyncServerUrl';
 const calendarSyncTokenKey='lifetempo.calendarSyncToken';
 const calendarSyncRevisionKey='lifetempo.calendarSyncRevision';
 const calendarSyncHashKey='lifetempo.calendarSyncHash';
+const defaultNativeSyncUrl='https://bulldozer-gathering-spectator.ngrok-free.dev';
 let calendarSyncTimer=0,calendarSyncRunning=false,calendarSyncApplying=false;
 let calendarSyncConflict=null,calendarSyncStatus='尚未同步';
 
-function calendarSyncToken(){return sessionStorage.getItem(calendarSyncTokenKey)||sessionStorage.getItem('lifetempo.ownerToken')||'';}
+function calendarSyncToken(){return sessionStorage.getItem(calendarSyncTokenKey)||localStorage.getItem(calendarSyncTokenKey)||sessionStorage.getItem('lifetempo.ownerToken')||localStorage.getItem('lifetempo.ownerToken')||'';}
 function calendarSyncEndpoint(){
   if(location.protocol==='file:')throw Error('請透過共用的 LifeTempo 伺服器網址開啟同步');
   const native=!!window.LifeTempoWidget;
-  const origin=native?localStorage.getItem(calendarSyncServerUrlKey):location.origin;
+  const field=((document.querySelector('#calendarSyncServerUrl')||{}).value||'').trim().replace(/\/$/,'');
+  const localPage=location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname);
+  let origin=field||localStorage.getItem(calendarSyncServerUrlKey)||(!native&&localPage?location.origin:defaultNativeSyncUrl);
+  if(/trycloudflare\.com/i.test(origin)||(!native&&!localPage&&!/^https?:\/\//i.test(origin))){origin=defaultNativeSyncUrl;localStorage.setItem(calendarSyncServerUrlKey,origin);}
   if(!origin)throw Error('請先輸入可由手機連線的 HTTPS 同步伺服器網址');
-  const url=new URL(origin);
-  if(native&&url.protocol!=='https:')throw Error('Android App 跨裝置同步必須使用 HTTPS 伺服器網址');
+  let url;try{url=new URL(origin);}catch{url=new URL(defaultNativeSyncUrl);origin=url.origin;localStorage.setItem(calendarSyncServerUrlKey,origin);}
+  const privateHttp=url.protocol==='http:'&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
+  const localHttp=url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname);
+  if(url.protocol!=='https:'&&!(privateHttp||(!native&&(localHttp||location.protocol==='http:'))))throw Error('Android App 跨裝置同步必須使用 HTTPS 伺服器網址（區網 192.168.x 可用 HTTP）');
   if(url.username||url.password||url.search||url.hash||url.pathname!=='/')throw Error('同步伺服器請輸入純網址來源，例如 https://calendar.example.com');
   return new URL(calendarSyncUrl,url).href;
 }
@@ -57,30 +64,35 @@ async function connectCalendarSync(forceNewToken=false){
   if(window.LifeTempoDriveSync?.isConnected()){setCalendarSyncStatus('請先中斷 Google Drive 同步');return false;}
   sessionStorage.removeItem('lifetempo.serverSyncPaused');
   try{
-    let useFreshToken=forceNewToken;
-    if(window.LifeTempoWidget){
+    {
       const input=document.querySelector('#calendarSyncServerUrl');
-      if(input?.value.trim()){
-        const nextUrl=input.value.trim().replace(/\/$/,'');
-        if(localStorage.getItem(calendarSyncServerUrlKey)!==nextUrl){
-          localStorage.removeItem(calendarSyncRevisionKey);localStorage.removeItem(calendarSyncHashKey);
-          sessionStorage.removeItem(calendarSyncTokenKey);useFreshToken=true;
-        }
+      const current=localStorage.getItem(calendarSyncServerUrlKey)||'';
+      const localPage=location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname);
+      const fallback=!window.LifeTempoWidget&&localPage?location.origin:defaultNativeSyncUrl;
+      const nextUrl=(input?.value.trim().replace(/\/$/,''))||current||fallback;
+      if(nextUrl!==current){
+        if(current){localStorage.removeItem(calendarSyncRevisionKey);localStorage.removeItem(calendarSyncHashKey);sessionStorage.removeItem(calendarSyncTokenKey);forceNewToken=true;}
         localStorage.setItem(calendarSyncServerUrlKey,nextUrl);
       }
     }
     const endpoint=calendarSyncEndpoint();
-    const token=useFreshToken?prompt('輸入 LifeTempo 伺服器的 owner token'):calendarSyncToken()||prompt('輸入 LifeTempo 伺服器的 owner token');
-    if(!token)return false;
-    const response=await fetch(endpoint,{headers:{Authorization:`Bearer ${token}`}});
+    const fieldToken=(document.querySelector('#calendarSyncToken')?.value||'').trim();
+    const token=fieldToken||(forceNewToken?'':calendarSyncToken());
+    if(!token){toast('請先在上方輸入 owner token');setCalendarSyncStatus('請先輸入 owner token');return false;}
+    const response=await fetch(endpoint,{headers:{'ngrok-skip-browser-warning':'1',Authorization:`Bearer ${token}`}});
     if(response.status===401)throw Error('owner token 無效');
     if(!response.ok)throw Error('無法連線同步伺服器');
     sessionStorage.setItem(calendarSyncTokenKey,token);
+    localStorage.setItem(calendarSyncTokenKey,token);
     const result=await syncCalendarData({silent:true});
     if(typeof render==='function')render();
     toast(calendarSyncConflict?'兩端資料不同，請選擇要保留的版本':result?'手機與電腦同步已連線':'已驗證 token，但同步尚未完成，請查看狀態');
     return result;
-  }catch(error){toast(error.message||'同步連線失敗');return false;}
+  }catch(error){
+    toast(error.message||'同步連線失敗');
+    try{setCalendarSyncStatus('錯誤：'+(error&&error.message?error.message:'同步連線失敗'));}catch{}
+    return false;
+  }
 }
 
 function calendarSyncSnapshot(){
@@ -161,7 +173,7 @@ function setCalendarSyncConflict(remote){
 
 async function writeCalendarSync(state,text,hash,revision){
   const token=calendarSyncToken();
-  const response=await fetch(calendarSyncEndpoint(),{method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({revision,state})});
+  const response=await fetch(calendarSyncEndpoint(),{method:'PUT',headers:{'ngrok-skip-browser-warning':'1',Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify({revision,state})});
   const result=await response.json();
   if(response.status===409){
     const remoteHash=result.state?await calendarSyncHash(JSON.stringify(result.state)):'';
@@ -183,7 +195,7 @@ async function syncCalendarData({silent=false}={}){
   if(calendarSyncRunning||!navigator.onLine)return false;
   calendarSyncRunning=true;setCalendarSyncStatus('正在檢查手機與電腦資料…');
   try{
-    const response=await fetch(calendarSyncEndpoint(),{headers:{Authorization:`Bearer ${token}`}});
+    const response=await fetch(calendarSyncEndpoint(),{headers:{'ngrok-skip-browser-warning':'1',Authorization:`Bearer ${token}`}});
     if(response.status===401)throw Error('同步連線已失效，請重新輸入 owner token');
     if(!response.ok)throw Error('讀取同步版本失敗');
     const remote=await response.json(),state=calendarSyncSnapshot(),text=JSON.stringify(state),hash=await calendarSyncHash(text);
@@ -237,7 +249,8 @@ async function keepLocalCalendarSync(){
 
 window.LifeTempoCalendarSync={
   disconnect:()=>{sessionStorage.setItem('lifetempo.serverSyncPaused','1');clearTimeout(calendarSyncTimer);calendarSyncConflict=null;setCalendarSyncStatus('已暫停伺服器同步；其他服務連線不受影響');},
-  getState:()=>({connected:!sessionStorage.getItem('lifetempo.serverSyncPaused')&&!!calendarSyncToken()&&(!window.LifeTempoWidget||!!localStorage.getItem(calendarSyncServerUrlKey)),running:calendarSyncRunning,status:calendarSyncStatus,conflict:!!calendarSyncConflict}),
+  getState:()=>({connected:!sessionStorage.getItem('lifetempo.serverSyncPaused')&&!!calendarSyncToken(),running:calendarSyncRunning,status:calendarSyncStatus,conflict:!!calendarSyncConflict}),
+  defaultServerUrl:defaultNativeSyncUrl,
   connect:()=>connectCalendarSync(),reconnect:()=>connectCalendarSync(true),sync:()=>syncCalendarData(),useServer:useServerCalendarSync,keepLocal:keepLocalCalendarSync
 };
 
@@ -245,7 +258,7 @@ async function publishBookingService() {
   const token = sessionStorage.getItem('lifetempo.ownerToken');
   if (!token) return toast('請先連線預約服務');
   try {
-    const headers = { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
+    const headers = { 'ngrok-skip-browser-warning':'1',Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
     const configResponse = await fetch('/api/owner/config', { headers });
     if (!configResponse.ok) throw new Error('預約服務連線失效');
     const current = await configResponse.json();
@@ -310,7 +323,7 @@ async function syncBusyPeriods() {
   try {
     const response = await fetch('/api/owner/busy', {
       method: 'PUT',
-      headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      headers: { 'ngrok-skip-browser-warning':'1',Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
       body: JSON.stringify({ events: collectBusyPeriods() })
     });
     if (!response.ok) throw Error('同步失敗');
@@ -324,7 +337,7 @@ async function refreshBookings() {
   if (!token || pollingBookings || !navigator.onLine || location.protocol === 'file:') return;
   pollingBookings = true;
   try {
-    const response = await fetch('/api/owner/bookings', {headers:{Authorization:`Bearer ${token}`}});
+    const response = await fetch('/api/owner/bookings', {headers:{'ngrok-skip-browser-warning':'1',Authorization:`Bearer ${token}`}});
     if (!response.ok) throw Error('預約同步失敗');
     const {bookings} = await response.json();
     const ids = new Set(bookings.map(b=>`external-booking-${b.id}`));
@@ -345,7 +358,7 @@ async function refreshBookings() {
   finally { pollingBookings=false; }
 }
 window.addEventListener('online',()=>{syncBusyPeriods();refreshBookings();syncCalendarData({silent:true})});
-window.addEventListener('load',()=>{if(sessionStorage.getItem('lifetempo.ownerToken'))syncCalendarData({silent:true})},{once:true});
+window.addEventListener('load',()=>{if(calendarSyncToken())syncCalendarData({silent:true})},{once:true});
 document.addEventListener('click',event=>{
   if(event.target.closest('[data-zone],[data-clock]'))setTimeout(()=>requestCalendarSync(0),0);
 });
@@ -357,7 +370,7 @@ async function cancelExternalBooking(id) {
   if(!token) return toast('請先連線預約服務，才能取消外部預約');
   if(!confirm('取消這筆外部預約並釋放時段？')) return;
   try {
-    const response=await fetch('/api/owner/bookings/'+encodeURIComponent(id.replace('external-booking-','')), {method:'DELETE',headers:{Authorization:`Bearer ${token}`}});
+    const response=await fetch('/api/owner/bookings/'+encodeURIComponent(id.replace('external-booking-','')), {method:'DELETE',headers:{'ngrok-skip-browser-warning':'1',Authorization:`Bearer ${token}`}});
     if(!response.ok&&response.status!==404) throw Error();
     events=events.filter(e=>e.id!==id);save();render();toast('預約已取消，時段已釋放');
   } catch {toast('取消失敗，請連線後重試');}

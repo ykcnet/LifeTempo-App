@@ -88,10 +88,10 @@ function setupClientSync(){
   };
   const colors={工作:'#6655aa'};
   const context=vm.createContext({
-    fetch,TextEncoder,URL,navigator:{onLine:true},window:{},location:{protocol:'http:',origin:'http://localhost:4173'},toast(){},
+    fetch,TextEncoder,URL,navigator:{onLine:true},window:{},location:{protocol:'http:',hostname:'localhost',origin:'http://localhost:4173'},toast(){},
     document:{querySelector:()=>null},setTimeout,clearTimeout,console,
-    localStorage:{getItem:key=>local.get(key)??null,setItem:(key,value)=>local.set(key,String(value))},
-    sessionStorage:{getItem:key=>session.get(key)??null,setItem:(key,value)=>session.set(key,String(value))}
+    localStorage:{getItem:key=>local.get(key)??null,setItem:(key,value)=>local.set(key,String(value)),removeItem:key=>local.delete(key)},
+    sessionStorage:{getItem:key=>session.get(key)??null,setItem:(key,value)=>session.set(key,String(value)),removeItem:key=>session.delete(key)}
   });
   vm.runInContext(`let events=[{id:'event-1',title:'本機行程'}];let tasks=[];let calendars=[{id:'personal',name:'個人行事曆'}];let COLORS=${JSON.stringify(colors)};let inviteChannels=['Email','LINE','Messenger','微信'];let selectedTz='Asia/Taipei';let clockFormat='24';const DEFAULT_COLORS=${JSON.stringify(colors)};function syncAndroidWidgets(){}function render(){}`,context);
   const source=fs.readFileSync(path.join(root,'booking-client.js'),'utf8');
@@ -105,13 +105,31 @@ function setupClientSync(){
   };
 }
 
-test('native clients require an HTTPS sync server while web clients use their current origin',()=>{
+test('native clients prefer HTTPS, allow private LAN HTTP, and default to the fixed tunnel',()=>{
   const client=setupClientSync();
   assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'http://localhost:4173/api/owner/calendar-sync');
+  vm.runInContext("location.protocol='https:';location.hostname='ykcnet.github.io';location.origin='https://ykcnet.github.io'",client.context);
+  assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'https://bulldozer-gathering-spectator.ngrok-free.dev/api/owner/calendar-sync');
+  vm.runInContext("location.protocol='http:';location.hostname='localhost';location.origin='http://localhost:4173'",client.context);
   vm.runInContext(`window.LifeTempoWidget={};localStorage.setItem('lifetempo.calendarSyncServerUrl','http://192.168.1.5:4173')`,client.context);
+  assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'http://192.168.1.5:4173/api/owner/calendar-sync');
+  vm.runInContext(`localStorage.setItem('lifetempo.calendarSyncServerUrl','http://example.com')`,client.context);
   assert.throws(()=>vm.runInContext('calendarSyncEndpoint()',client.context),/必須使用 HTTPS/);
+  vm.runInContext(`localStorage.removeItem('lifetempo.calendarSyncServerUrl')`,client.context);
+  assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'https://bulldozer-gathering-spectator.ngrok-free.dev/api/owner/calendar-sync');
   vm.runInContext(`localStorage.setItem('lifetempo.calendarSyncServerUrl','https://calendar.example.com')`,client.context);
   assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'https://calendar.example.com/api/owner/calendar-sync');
+});
+
+test('owner token persists across sessions and request headers skip ngrok warning',async()=>{
+  const client=setupClientSync();
+  vm.runInContext(`sessionStorage.removeItem('lifetempo.ownerToken');sessionStorage.removeItem('lifetempo.calendarSyncToken');localStorage.setItem('lifetempo.calendarSyncToken','sync-test-token')`,client.context);
+  assert.equal(vm.runInContext('calendarSyncToken()',client.context),'sync-test-token');
+  vm.runInContext('events=[]',client.context);
+  client.setRemote({schemaVersion:1,events:[{id:'remote-event',title:'既有行程'}],tasks:[],calendars:[{id:'personal',name:'個人行事曆',permission:'personal-only'}],categories:{工作:'#6655aa'},inviteChannels:['Email','LINE','Messenger','微信'],settings:{timezone:'Asia/Taipei',clockFormat:'24'}});
+  const sync=client.context.window.LifeTempoCalendarSync;
+  assert.equal(await sync.sync(),true);
+  assert.ok(vm.runInContext('events.some(event=>event.id==="remote-event")',client.context));
 });
 
 test('fresh devices pull server data even when their device timezone differs',async()=>{
