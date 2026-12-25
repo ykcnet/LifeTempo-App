@@ -47,6 +47,8 @@ public final class MainActivity extends Activity {
         webView = new WebView(this);
         webView.getSettings().setJavaScriptEnabled(true);
         webView.getSettings().setDomStorageEnabled(true);
+        // Phone-primary sync calls the local secretary server at http://127.0.0.1:4173.
+        webView.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         webView.addJavascriptInterface(new LifeTempoWidgetBridge(this), "LifeTempoWidget");
         webView.addJavascriptInterface(new ExportBridge(), "LifeTempoFiles");
         webView.addJavascriptInterface(new DriveAuthBridge(), "LifeTempoDriveNative");

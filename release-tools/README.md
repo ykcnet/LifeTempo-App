@@ -4,8 +4,17 @@
 
 ## 重建 release APK（目前流程）
 
+2026-12-25 起已確認 `android/` 原始碼與 baseline 1.1.18 原生 class/method 一致，release 由原始碼建置（可改 MainActivity / AndroidManifest）：
+
 ```powershell
-# 先載入 M 槽環境（JAVA_HOME / PATH）
+. M:\dev\tools\env.ps1
+.\android-apk-kit\Build-Apk.ps1 -Variant release
+# 產出 android-apk-kit\output\LifeTempo-release.apk
+```
+
+以下 `Rebuild-Release.ps1` 為舊 baseline patch 流程，保留給緊急回退使用：
+
+```powershell
 . M:\dev\tools\env.ps1
 .\release-tools\Rebuild-Release.ps1
 ```
