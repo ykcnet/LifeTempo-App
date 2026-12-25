@@ -110,6 +110,13 @@
 - 版本升為 1.1.25（versionCode 36），APK：`android-apk-kit\output\LifeTempo-1.1.25-release.apk`，已安裝到手機；manifest 已驗證 usesCleartextTraffic=true，簽章與版本正確。
 - 手機重開 App 後在「行事曆設定 → 手機與電腦同步」需重新貼一次 Owner token（先前 Failed to fetch 時 token 尚未存入 localStorage），伺服器網址 `http://127.0.0.1:4173`；連線後即可同步到小秘書本機。
 
+## 2026-12-25 手機 Failed to fetch 後續（PNA 與實機驗證）
+
+- 補上小秘書本機伺服器回應 Private/Local Network Access 需要的 Access-Control-Allow-Private-Network: true 與 Access-Control-Allow-Local-Network: true；已重編譯安裝小秘書 APK。
+- 以暫時開啟 WebView 遠端偵錯的 release APK 實機驗證 https://appassets.androidplatform.net/index.html 內 fetch http://127.0.0.1:4173/api/owner/calendar-sync：HTTP 200、revision 2、315 events、今天 17:29 花東三日遊；App 的 LifeTempoCalendarSync.getState() 顯示 connected=true、status=已同步、conflict=false，stored token 與伺服器一致。
+- 已關掉 WebView 偵錯並重新建置安裝乾淨的 LifeTempo 1.1.25（36）。
+- 注意：MIUI OneKeyClean 曾把背景小秘書程序殺掉（log 09:23:31），watchdog 會自動重啟；若遇到本機伺服器短暫離線，開一下小秘書或等 watchdog 即可。
+
 ## 待決／後續
 
 1. 是否要將 `LifeTempo-1.1.25-release.apk` 安裝到手機測試（需連接裝置與使用者確認）。
