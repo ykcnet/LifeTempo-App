@@ -48,6 +48,12 @@ test('owner calendar sync uses revisions and rejects stale writes',async t=>{
   assert.equal(preflight.headers.get('access-control-allow-origin'),nativeOrigin);
   const deniedOrigin=await fetch(base,{method:'OPTIONS',headers:{Origin:'https://untrusted.example'}});
   assert.equal(deniedOrigin.headers.get('access-control-allow-origin'),null);
+  const webOrigin='https://ykcnet.github.io';
+  const webPreflight=await fetch(base,{method:'OPTIONS',headers:{Origin:webOrigin,'Access-Control-Request-Method':'PUT','Access-Control-Request-Headers':'authorization,content-type,ngrok-skip-browser-warning'}});
+  assert.equal(webPreflight.status,204);
+  assert.equal(webPreflight.headers.get('access-control-allow-origin'),webOrigin);
+  assert.match(webPreflight.headers.get('access-control-allow-methods'),/PUT/);
+  assert.match(webPreflight.headers.get('access-control-allow-headers'),/ngrok-skip-browser-warning/i);
   const initial=await fetch(base,{headers:{Authorization:headers.Authorization}});
   assert.equal(initial.status,200);
   assert.deepEqual(await initial.json(),{revision:0,state:null,updatedAt:null});

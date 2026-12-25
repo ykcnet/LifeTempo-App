@@ -71,13 +71,21 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   const url = new URL(req.url, `http://${req.headers.host || 'localhost'}`);
   const androidAppOrigin = 'https://appassets.androidplatform.net';
+  const allowedOrigins = new Set([
+    androidAppOrigin,
+    'https://ykcnet.github.io',
+    ...(process.env.LIFETEMPO_ALLOWED_ORIGINS || '').split(',').map(v => v.trim()).filter(Boolean)
+  ]);
+  const requestOrigin = req.headers.origin || '';
+  const corsOrigin = allowedOrigins.has(requestOrigin) || /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/.test(requestOrigin) ? requestOrigin : '';
   const nativeApiMethods = {
     '/api/owner/calendar-sync': 'GET, PUT, OPTIONS'
   };
-  if (nativeApiMethods[url.pathname] && req.headers.origin === androidAppOrigin) {
-    res.setHeader('Access-Control-Allow-Origin', androidAppOrigin);
+  if (nativeApiMethods[url.pathname] && corsOrigin) {
+    res.setHeader('Access-Control-Allow-Origin', corsOrigin);
     res.setHeader('Access-Control-Allow-Methods', nativeApiMethods[url.pathname]);
     res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type, ngrok-skip-browser-warning');
+    res.setHeader('Access-Control-Max-Age', '600');
     res.setHeader('Vary', 'Origin');
     if (req.method === 'OPTIONS') return res.writeHead(204).end();
   }
