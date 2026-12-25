@@ -23,7 +23,7 @@
 
 ## Android 注意
 
-- 手機目前已安裝 1.1.23（34）；最新重建產物是 `android-apk-kit/output/LifeTempo-1.1.23-release.apk`（以 1.1.18 baseline patch、同 release key 簽章）。repo `android/app/build.gradle.kts` 已對齊 1.1.23（34），但 checkout 仍缺 baseline 原生語音/完整 widget；不要直接用 `android/` 全量重建或替換 baseline 原生編譯內容。版本顯示來源為 `version.json` / `app-version.js`（`node build-app-version.mjs`）。詳見 `HANDOFF.md` 與 `release-tools/README.md`。
+- 手機目前已安裝 1.1.24（35）；最新重建產物是 `android-apk-kit/output/LifeTempo-1.1.24-release.apk`（以 1.1.18 baseline patch、同 release key 簽章）。repo `android/app/build.gradle.kts` 已對齊 1.1.24（35），但 checkout 仍缺 baseline 原生語音/完整 widget；不要直接用 `android/` 全量重建或替換 baseline 原生編譯內容。版本顯示來源為 `version.json` / `app-version.js`（`node build-app-version.mjs`）。詳見 `HANDOFF.md` 與 `release-tools/README.md`。
 - AI 行程規劃、AI 設定、`/api/ai/*` 與相關匯入匯出已移除（改由 SchedMyTour 取代），不要再加回來。
 - 簽章金鑰在 `android-apk-kit/private`（目前需從 C 槽副本保存）；release key 只能用於 `com.ykcnet.lifetempo`。
 

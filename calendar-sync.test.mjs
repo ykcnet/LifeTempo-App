@@ -121,8 +121,10 @@ test('native clients prefer HTTPS, allow private LAN HTTP, and default to the fi
   assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'http://192.168.1.5:4173/api/owner/calendar-sync');
   vm.runInContext(`localStorage.setItem('lifetempo.calendarSyncServerUrl','http://example.com')`,client.context);
   assert.throws(()=>vm.runInContext('calendarSyncEndpoint()',client.context),/必須使用 HTTPS/);
+  vm.runInContext(`localStorage.setItem('lifetempo.calendarSyncServerUrl','http://127.0.0.1:4173')`,client.context);
+  assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'http://127.0.0.1:4173/api/owner/calendar-sync');
   vm.runInContext(`localStorage.removeItem('lifetempo.calendarSyncServerUrl')`,client.context);
-  assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'https://bulldozer-gathering-spectator.ngrok-free.dev/api/owner/calendar-sync');
+  assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'http://127.0.0.1:4173/api/owner/calendar-sync');
   vm.runInContext(`localStorage.setItem('lifetempo.calendarSyncServerUrl','https://calendar.example.com')`,client.context);
   assert.equal(vm.runInContext('calendarSyncEndpoint()',client.context),'https://calendar.example.com/api/owner/calendar-sync');
 });

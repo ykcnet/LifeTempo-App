@@ -39,7 +39,8 @@ const calendarSyncServerUrlKey='lifetempo.calendarSyncServerUrl';
 const calendarSyncTokenKey='lifetempo.calendarSyncToken';
 const calendarSyncRevisionKey='lifetempo.calendarSyncRevision';
 const calendarSyncHashKey='lifetempo.calendarSyncHash';
-const defaultNativeSyncUrl='https://bulldozer-gathering-spectator.ngrok-free.dev';
+const defaultNativeSyncUrl='http://127.0.0.1:4173';
+const defaultWebSyncUrl='https://bulldozer-gathering-spectator.ngrok-free.dev';
 let calendarSyncTimer=0,calendarSyncRunning=false,calendarSyncApplying=false;
 let calendarSyncConflict=null,calendarSyncStatus='尚未同步';
 
@@ -49,13 +50,14 @@ function calendarSyncEndpoint(){
   const native=!!window.LifeTempoWidget;
   const field=((document.querySelector('#calendarSyncServerUrl')||{}).value||'').trim().replace(/\/$/,'');
   const localPage=location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname);
-  let origin=field||localStorage.getItem(calendarSyncServerUrlKey)||(!native&&localPage?location.origin:defaultNativeSyncUrl);
-  if(/trycloudflare\.com/i.test(origin)||(!native&&!localPage&&!/^https?:\/\//i.test(origin))){origin=defaultNativeSyncUrl;localStorage.setItem(calendarSyncServerUrlKey,origin);}
-  if(!origin)throw Error('請先輸入可由手機連線的 HTTPS 同步伺服器網址');
-  let url;try{url=new URL(origin);}catch{url=new URL(defaultNativeSyncUrl);origin=url.origin;localStorage.setItem(calendarSyncServerUrlKey,origin);}
+  const defaultUrl=native?defaultNativeSyncUrl:defaultWebSyncUrl;
+  let origin=field||localStorage.getItem(calendarSyncServerUrlKey)||(native?defaultNativeSyncUrl:(localPage?location.origin:defaultWebSyncUrl));
+  if(/trycloudflare\.com/i.test(origin)||(!native&&!localPage&&!/^https?:\/\//i.test(origin))){origin=defaultUrl;localStorage.setItem(calendarSyncServerUrlKey,origin);}
+  if(!origin)throw Error('請先輸入同步伺服器網址');
+  let url;try{url=new URL(origin);}catch{url=new URL(defaultUrl);origin=url.origin;localStorage.setItem(calendarSyncServerUrlKey,origin);}
   const privateHttp=url.protocol==='http:'&&/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url.hostname);
   const localHttp=url.protocol==='http:'&&['localhost','127.0.0.1'].includes(url.hostname);
-  if(url.protocol!=='https:'&&!(privateHttp||(!native&&(localHttp||location.protocol==='http:'))))throw Error('Android App 跨裝置同步必須使用 HTTPS 伺服器網址（區網 192.168.x 可用 HTTP）');
+  if(url.protocol!=='https:'&&!(privateHttp||localHttp||(!native&&location.protocol==='http:')))throw Error('Android App 跨裝置同步必須使用 HTTPS 伺服器網址（區網 192.168.x 或本機 127.0.0.1 可用 HTTP）');
   if(url.username||url.password||url.search||url.hash||url.pathname!=='/')throw Error('同步伺服器請輸入純網址來源，例如 https://calendar.example.com');
   return new URL(calendarSyncUrl,url).href;
 }
@@ -68,7 +70,7 @@ async function connectCalendarSync(forceNewToken=false){
       const input=document.querySelector('#calendarSyncServerUrl');
       const current=localStorage.getItem(calendarSyncServerUrlKey)||'';
       const localPage=location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname);
-      const fallback=!window.LifeTempoWidget&&localPage?location.origin:defaultNativeSyncUrl;
+      const fallback=window.LifeTempoWidget?defaultNativeSyncUrl:(localPage?location.origin:defaultWebSyncUrl);
       const nextUrl=(input?.value.trim().replace(/\/$/,''))||current||fallback;
       if(nextUrl!==current){
         if(current){localStorage.removeItem(calendarSyncRevisionKey);localStorage.removeItem(calendarSyncHashKey);sessionStorage.removeItem(calendarSyncTokenKey);forceNewToken=true;}
@@ -250,7 +252,9 @@ async function keepLocalCalendarSync(){
 window.LifeTempoCalendarSync={
   disconnect:()=>{sessionStorage.setItem('lifetempo.serverSyncPaused','1');clearTimeout(calendarSyncTimer);calendarSyncConflict=null;setCalendarSyncStatus('已暫停伺服器同步；其他服務連線不受影響');},
   getState:()=>({connected:!sessionStorage.getItem('lifetempo.serverSyncPaused')&&!!calendarSyncToken(),running:calendarSyncRunning,status:calendarSyncStatus,conflict:!!calendarSyncConflict}),
-  defaultServerUrl:defaultNativeSyncUrl,
+  defaultServerUrl:window.LifeTempoWidget?defaultNativeSyncUrl:defaultWebSyncUrl,
+  nativeServerUrl:defaultNativeSyncUrl,
+  webServerUrl:defaultWebSyncUrl,
   connect:()=>connectCalendarSync(),reconnect:()=>connectCalendarSync(true),sync:()=>syncCalendarData(),useServer:useServerCalendarSync,keepLocal:keepLocalCalendarSync
 };
 

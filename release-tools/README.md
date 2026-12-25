@@ -11,7 +11,7 @@
 ```
 
 - 預設 baseline：`android-apk-kit\output\LifeTempo-1.1.18-calendarfix.apk`
-- 預設輸出：`android-apk-kit\output\LifeTempo-1.1.23-release.apk`（versionCode 34，versionName 1.1.23）
+- 預設輸出：`android-apk-kit\output\LifeTempo-1.1.24-release.apk`（versionCode 35，versionName 1.1.24）
 - 腳本會驗證 baseline 簽章指紋 `208672b8161fec806673848ec7136a2a39c2f95bb33a07528dc6faf8a37a5c25`，以 `bump-manifest-version.mjs` 修改 AndroidManifest.xml 版本（版本取自 `version.json`），用 `repack-apk.mjs` 以全 stored 重新打包並替換 baseline 內的網頁 assets（移除 `assets/ai-*`、補上 `assets/speech-session.js`），使用 `android-apk-kit\private\keys\lifetempo-release.keystore` 與 DPAPI secrets 重簽，最後執行簽章與 zipalign 驗證。注意 `resources.arsc` 必須 stored 且 4-byte 對齊，否則 Android 11+ 安裝會失敗。
 - `Build-SyncFix.ps1` 與 `repack.js` 保留作為舊 baseline 的同步修正與重打包工具。
 - 舊的 `Build-VoiceHotfix.ps1`、`patch-release.mjs`、`natural-title.js` 依賴已移除的 AI 規劃語音區塊，已刪除（可從 git 歷史 `e5705a8` 找回）。

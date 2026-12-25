@@ -190,7 +190,7 @@ render = function () {
     $('.main .card')?.append(palettes);
     palettes.querySelectorAll('button').forEach(button=>button.onclick=()=>{localStorage.setItem('lifetempo.accent',button.dataset.accent);applyAccent()});
     const syncState=window.LifeTempoCalendarSync?.getState()||{connected:false,status:'尚未連線同步伺服器',conflict:false};
-    const defaultSyncUrl=window.LifeTempoCalendarSync?.defaultServerUrl||'https://bulldozer-gathering-spectator.ngrok-free.dev';
+    const defaultSyncUrl=window.LifeTempoWidget?(window.LifeTempoCalendarSync?.nativeServerUrl||'http://127.0.0.1:4173'):(window.LifeTempoCalendarSync?.webServerUrl||'https://bulldozer-gathering-spectator.ngrok-free.dev');
     const localPage=location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname);
     const pageDefaultUrl=!window.LifeTempoWidget&&localPage?location.origin:defaultSyncUrl;
     let savedSyncUrl=localStorage.getItem('lifetempo.calendarSyncServerUrl')||pageDefaultUrl;
