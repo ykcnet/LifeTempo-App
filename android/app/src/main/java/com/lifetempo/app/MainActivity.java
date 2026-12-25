@@ -118,7 +118,29 @@ public final class MainActivity extends Activity {
             });
         }
         setContentView(webView);
+        wakeLocalCalendarServer();
         loadApp(getIntent());
+    }
+
+    private void wakeLocalCalendarServer() {
+        try {
+            Intent wake = new Intent();
+            wake.setComponent(new android.content.ComponentName(
+                    "com.miband.secretary", "com.miband.secretary.MemoSessionService"));
+            startForegroundService(wake);
+        } catch (Exception ignored) {
+            // Secretary may not be installed; remote sync still works when configured.
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        wakeLocalCalendarServer();
+        // Import todo edits made from the home-screen widget while the app was in the background.
+        if (pageReady && webView != null) {
+            webView.evaluateJavascript("typeof window.applyWidgetTodoOps === 'function' && window.applyWidgetTodoOps()", null);
+        }
     }
 
     @Override
@@ -131,15 +153,6 @@ public final class MainActivity extends Activity {
         if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
             request.grant(new String[]{PermissionRequest.RESOURCE_AUDIO_CAPTURE});
         } else request.deny();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        // Import todo edits made on the home-screen widget while the app was in the background.
-        if (pageReady && webView != null) {
-            webView.evaluateJavascript("typeof window.applyWidgetTodoOps === 'function' && window.applyWidgetTodoOps()", null);
-        }
     }
 
     @Override
