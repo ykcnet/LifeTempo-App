@@ -81,6 +81,13 @@
 - 後續注意：桌面 PWA 與手機 App 目前本機仍可能沒有 token；請在「行事曆設定 → 手機與電腦同步」貼上 `data/owner-token` 的 owner token 按一次連線，之後新程式會持久保存並自動同步。手機若有舊本機資料，連線時出現衝突請選「載入伺服器版」或「以本機資料覆蓋伺服器版」。
 - 版本升為 1.1.23（versionCode 34），已重建並安裝到手機；測試 135 tests / 132 pass / 0 fail / 3 skipped。另外已修正桌面 PWA（GitHub Pages）原本把同步端點指向自己的問題：現在桌面也可填伺服器網址，非本機靜態頁預設指向固定 ngrok 伺服器；本機 4173 仍用同源。
 
+## 2026-12-25 桌面版 Failed to fetch 修正
+
+- 原因：伺服器 CORS 只允許 Android WebView origin，GitHub Pages（`https://ykcnet.github.io`）跨來源呼叫 `/api/owner/calendar-sync` 的 preflight 被拒（OPTIONS 回 401）。
+- 已改為允許 `https://ykcnet.github.io`、Android WebView origin、localhost/127.0.0.1，並可用 `LIFETEMPO_ALLOWED_ORIGINS` 環境變數擴充；OPTIONS 回 204，Allow-Headers 包含 `Authorization, Content-Type, ngrok-skip-browser-warning`。
+- 已重啟伺服器並用真實 `https://ykcnet.github.io` 頁面 fetch 公開 ngrok API 驗證：HTTP 200、revision 2、讀到 `17:29 花東三日遊`。`node --test` 135 tests / 132 pass / 0 fail。
+- commit `14ed1d7` 已推上 `origin/master`；桌面 PWA 重新整理後再按「連線／同步伺服器」應可成功。
+
 ## 待決／後續
 
 1. 是否要將 `LifeTempo-1.1.23-release.apk` 安裝到手機測試（需連接裝置與使用者確認）。
