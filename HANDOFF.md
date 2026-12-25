@@ -117,6 +117,13 @@
 - 已關掉 WebView 偵錯並重新建置安裝乾淨的 LifeTempo 1.1.25（36）。
 - 注意：MIUI OneKeyClean 曾把背景小秘書程序殺掉（log 09:23:31），watchdog 會自動重啟；若遇到本機伺服器短暫離線，開一下小秘書或等 watchdog 即可。
 
+## 2026-12-25 一鍵清理後同步恢復（LifeTempo 自動喚醒小秘書）
+
+- 實機 logcat 確認小米 OneKeyClean 在 09:31:20 同時殺掉小秘書與 LifeTempo（adj 200），小秘書本機伺服器也消失，才出現再度 Failed to fetch。
+- 已讓 LifeTempo MainActivity 在 onCreate/onResume 以 `startForegroundService` 喚醒 `com.miband.secretary/.MemoSessionService`（小秘書 manifest 新增 exported service + normal permission `com.miband.secretary.permission.WAKE_LIFETEMPO`；LifeTempo manifest 宣告權限與 package queries）。
+- 實機測試：force-stop 小秘書（模擬被清理）→ 開 LifeTempo → 小秘書服務自動啟動、isForeground=true、`http://127.0.0.1:4173/api/health` 回 200。
+- 版本升為 1.1.26（versionCode 37），已用原始碼建置並安裝；測試 135 tests / 132 pass / 0 fail / 3 skipped。
+
 ## 待決／後續
 
 1. 是否要將 `LifeTempo-1.1.25-release.apk` 安裝到手機測試（需連接裝置與使用者確認）。
