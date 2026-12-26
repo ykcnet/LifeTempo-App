@@ -88,11 +88,26 @@ function navigatePageView(nextView) {
   render();
   scrollNavigationToTop();
 }
+// 大字體時農曆欄位比固定欄寬還寬會被裁切；渲染後依實際文字寬度放大該日欄位（可橫向捲動）。
+function fitWeekColumns(){
+  document.querySelectorAll('.week-grid').forEach(grid=>{
+    const heads=[...grid.children].filter(el=>el.matches('.day-head[data-day-col]'));
+    if(!heads.length)return;
+    const cols=['max-content'];
+    heads.forEach(head=>{
+      const lunar=head.querySelector('.lunar');
+      const lunarWidth=lunar?Math.ceil(lunar.getBoundingClientRect().width):0;
+      cols.push(`minmax(${Math.max(Number(head.dataset.minCol)||96,lunarWidth+16)}px,1fr)`);
+    });
+    grid.style.gridTemplateColumns=cols.join(' ');
+  });
+}
 render = function () {
   const previousView=lastRenderedView;
   if(view!==lastRenderedView)query='';
   originalRender();
   lastRenderedView=view;
+  fitWeekColumns();
   if(view!==previousView)scrollNavigationToTop();
   document.querySelector(`.month-cell[data-day="${iso(today)}"]`)?.classList.add('is-today');
   document.querySelectorAll('.agenda-item[data-edit]').forEach(item=>{
@@ -170,7 +185,7 @@ render = function () {
         const access = permissionFor({ calendarId: calendar.id });
         const memberList = (calendar.members || []).join('、') || '尚無成員';
         const eventCount = events.filter(event => (event.calendarId || 'personal') === calendar.id).length;
-        return `<article class="agenda-day" style="grid-template-columns:1fr auto"><div><b>${esc(calendar.name)}</b> <span class="pill">${esc(permissionLabels[access] || permissionLabels['personal-only'])}</span><small style="display:block;color:var(--muted);margin-top:6px">擁有者：${esc(calendar.owner || '我')} · 成員：${esc(memberList)} · ${eventCount} 筆行程</small></div><button class="primary" type="button" data-open-shared-calendar="${esc(calendar.id)}">開啟行事曆</button></article>`;
+        return `<article class="agenda-day shared-calendar-row"><div><b>${esc(calendar.name)}</b> <span class="pill">${esc(permissionLabels[access] || permissionLabels['personal-only'])}</span><small style="display:block;color:var(--muted);margin-top:6px">擁有者：${esc(calendar.owner || '我')} · 成員：${esc(memberList)} · ${eventCount} 筆行程</small></div><button class="primary" type="button" data-open-shared-calendar="${esc(calendar.id)}">開啟行事曆</button></article>`;
       }).join('') : '<p class="empty">目前沒有可共同存取的行事曆。</p><button class="tool-row" type="button" id="goManageShared">前往管理共享與權限</button>'}`;
       panel.querySelectorAll('[data-open-shared-calendar]').forEach(button => button.onclick = () => {
         calendarFilter = button.dataset.openSharedCalendar;
@@ -215,7 +230,7 @@ render = function () {
       if(confirm('以此裝置資料覆蓋伺服器版本後，其他裝置將同步使用這份資料。確定繼續？'))window.LifeTempoCalendarSync.keepLocal();
     });
   }
-  const more=document.createElement('button');more.textContent='☰ 更多';
+  const more=document.createElement('button');more.innerHTML='<span aria-hidden="true">☰</span>更多';
   more.onclick=()=>{
     openFormModal('工作區',`<div class="field full"><label>前往功能</label><select name="destination"><option value="週">日曆首頁</option><option value="待辦">待辦事項</option><option value="預約">空檔預約</option><option value="共享行事曆">共享行事曆</option><option value="共享">管理共享與權限</option><option value="設定">行事曆設定</option><option value="manage-categories">管理分類</option></select></div><div class="field full"><label>我的分類</label><select name="category"><option value="全部">所有行程</option>${Object.keys(COLORS).map(name=>`<option value="${esc(name)}">${esc(name)}</option>`).join('')}</select></div>`,'開啟',fd=>{
       const destination=fd.get('destination');
@@ -652,3 +667,5 @@ window.applyWidgetTodoOps=function(){
 window.applyWidgetTodoOps();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)window.applyWidgetTodoOps()});
 window.addEventListener('focus',()=>window.applyWidgetTodoOps());
+window.addEventListener('load',fitWeekColumns);
+document.fonts?.ready?.then(()=>fitWeekColumns());

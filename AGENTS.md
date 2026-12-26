@@ -23,7 +23,7 @@
 
 ## Android 注意
 
-- 手機目前已安裝 1.1.26（37）；最新重建產物是 `android-apk-kit/output/LifeTempo-1.1.26-release.apk`（同 release key 簽章）。2026-12-25 比對 dex 確認原始碼與 baseline 1.1.18 原生 class/method 一致，release 已改由 `android-apk-kit/Build-Apk.ps1 -Variant release` 以原始碼建置，可調整 MainActivity/Manifest（已加 `usesCleartextTraffic=true` 與 `MIXED_CONTENT_ALWAYS_ALLOW` 供本機 127.0.0.1 同步）。版本顯示來源為 `version.json` / `app-version.js`（`node build-app-version.mjs`）。詳見 `HANDOFF.md`。
+- 手機目前已安裝 1.1.30（41）；最新重建產物是 `android-apk-kit/output/LifeTempo-1.1.30-release.apk`（同 release key 簽章）。2026-12-25 比對 dex 確認原始碼與 baseline 1.1.18 原生 class/method 一致，release 已改由 `android-apk-kit/Build-Apk.ps1 -Variant release` 以原始碼建置，可調整 MainActivity/Manifest（已加 `usesCleartextTraffic=true` 與 `MIXED_CONTENT_ALWAYS_ALLOW` 供本機 127.0.0.1 同步）。Android 15+（targetSdk 35）強制 edge-to-edge，MainActivity 以 root FrameLayout 包住 WebView 並在其上套用系統列／IME insets padding（WebView 自身的 setPadding 不會內縮網頁內容，勿改回去）。版本顯示來源為 `version.json` / `app-version.js`（`node build-app-version.mjs`）；首頁（手機 logo 旁、桌面 crumb）與設定頁都會顯示版本。詳見 `HANDOFF.md`。
 - AI 行程規劃、AI 設定、`/api/ai/*` 與相關匯入匯出已移除（改由 SchedMyTour 取代），不要再加回來。
 - 簽章金鑰在 `android-apk-kit/private`（目前需從 C 槽副本保存）；release key 只能用於 `com.ykcnet.lifetempo`。
 

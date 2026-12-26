@@ -91,7 +91,7 @@ GitHub Pages 僅提供本機儲存的 PWA 前端；Node／SQLite 預約服務與
 
 Windows APK 建置工具、JDK、Gradle、Android SDK 與 LifeTempo 簽署金鑰的集中管理流程見 `android-apk-kit/README.md`。首次準備會下載工具鏈並要求使用者確認 Android SDK 授權；簽署金鑰密碼由 Windows DPAPI 保護。
 
-> **Android 版本注意**：手機目前安裝 1.1.17（28），已用 1.1.18 baseline patch 重建 `LifeTempo-1.1.26-release.apk`（37；見 `release-tools/Rebuild-Release.ps1`）；`android/app/build.gradle.kts` 已同步為 1.1.26（30），但此 checkout 仍缺 baseline 的原生語音與完整 widget 實作，不要直接用 `android/` 全量重建覆蓋手機版本，長期修復方案見 `HANDOFF.md`。
+> **Android 版本注意**：手機目前安裝 1.1.30（41）；最新產物是 `android-apk-kit/output/LifeTempo-1.1.30-release.apk`，由 `android/` 原始碼以 `android-apk-kit/Build-Apk.ps1 -Variant release` 建置、同 release key 簽章；`android/app/build.gradle.kts` 已同步為 1.1.30（41）。Android 15+ 的 edge-to-edge 由 MainActivity 外層 FrameLayout 的 insets padding 處理；首頁標頭與設定頁會顯示版本。詳見 `HANDOFF.md`。
 
 ## 尚需服務端或原生 App 的部分
 

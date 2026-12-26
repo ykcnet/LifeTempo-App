@@ -107,9 +107,13 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(android.graphics.Color.rgb(0xF7, 0xF8, 0xFC));
+        root.addView(webView, new android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT));
         if (android.os.Build.VERSION.SDK_INT >= 35) {
-            // Android 15 draws edge-to-edge; keep the page clear of the status and navigation bars.
-            webView.setOnApplyWindowInsetsListener((view, insets) -> {
+            // Android 15 draws edge-to-edge；WebView 本身的 padding 不會內縮網頁內容，改墊在外層容器上。
+            root.setOnApplyWindowInsetsListener((view, insets) -> {
                 android.graphics.Insets bars = insets.getInsets(
                         android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.displayCutout());
                 android.graphics.Insets ime = insets.getInsets(android.view.WindowInsets.Type.ime());
@@ -117,7 +121,7 @@ public final class MainActivity extends Activity {
                 return android.view.WindowInsets.CONSUMED;
             });
         }
-        setContentView(webView);
+        setContentView(root);
         wakeLocalCalendarServer();
         loadApp(getIntent());
     }

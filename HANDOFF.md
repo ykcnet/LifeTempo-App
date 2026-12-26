@@ -1,6 +1,6 @@
 # LifeTempo-App HANDOFF
 
-最後更新：2026-12-25（Android 1.1.25 版本顯示與實機安裝、同步恢復）
+最後更新：2026-12-26（Android 1.1.30：搜尋框與週曆日期欄大字體裁切修正）
 
 ## 目前狀態
 
@@ -124,8 +124,42 @@
 - 實機測試：force-stop 小秘書（模擬被清理）→ 開 LifeTempo → 小秘書服務自動啟動、isForeground=true、`http://127.0.0.1:4173/api/health` 回 200。
 - 版本升為 1.1.26（versionCode 37），已用原始碼建置並安裝；測試 135 tests / 132 pass / 0 fail / 3 skipped。
 
+## 2026-12-26 Android 15+ 系統列重疊修正、首頁版本顯示（1.1.27 / 38）
+
+- 實機（Xiaomi 14T，Android 16 / API 36，1220x2712）確認 1.1.26 的頁面頂端功能列被狀態列蓋住、底部內容貼到手势列：targetSdk 35 在 Android 15+ 強制 edge-to-edge；MainActivity 原本把 systemBars/IME insets 套在 WebView 自身的 setPadding，但 Android WebView（Chromium）不會因自身 padding 內縮網頁內容（logcat 確認 listener 有收到 bars=0,117,0,142 且 WebView padding 已設定，頁面仍從 y=0 畫）。
+- 修正：MainActivity 改用 root FrameLayout（背景 #f7f8fc）包住 WebView，insets listener 改設在 root 的 padding（狀態列 117px／手势列 142px／IME 皆套用），WebView 實際可用區域隨之縮小，頁面的 visualViewport／modal／鍵盤邏輯不變。實機驗證：首頁標頭在狀態列下方、捲到底內容不碰手势列、鍵盤開啟時頁面與新增行程 modal 都在鍵盤上方。
+- 首頁顯示版本：手機頁首 LifeTempo logo 旁新增 `#homeVersionInfo`「版本 1.1.27（38）」，桌面 crumb 也顯示版本；設定頁原本的 `#appVersionInfo` 保留。`pages.test.mjs` 加對應檢查。
+- PWA 橫向安全區（前次稽核遺留）：`index.html` 在 min-width:651px 的 `.app` 加上 `env(safe-area-inset-left/right)` padding、`.top-actions` 加 `flex-wrap:wrap;min-width:0`（740x360 時 #icsExport 原本超出）；`localization.css` 651–950px 的 `.modal-wrap` 左右扣掉安全區。Playwright 以 safe-area 左右 24px 驗證 844x390／740x360 的 10 頁與 modal 無安全區溢出。
+- 版本升為 1.1.27（versionCode 38），APK 由 `android-apk-kit/Build-Apk.ps1 -Variant release` 原始碼建置、已安裝實機；產物 `android-apk-kit/output/LifeTempo-1.1.27-release.apk`。測試 135 tests / 132 pass / 0 fail / 3 skipped。
+- 簽章 secrets 注意：`android-apk-kit/private/lifetempo-release-secrets.json` 的 DPAPI 密文在目前 Windows 使用者 `surface` 無法解密（原本在 `user` 設定檔加密）；`M:\dev\backups\lifetempo-app-20261224-pre-ai-removal\old_lifetempo-release-secrets.json` 可用目前使用者解密且 keyAlias／憑證 SHA-256 相同。本次建置暫時替換密碼欄位後已還原原檔；下次重建可比照（勿把密碼寫入 repo）。
+- 已刪除沒有內容的舊 session `lifetempo-app-02`（`ses_d4d898e11ffeewr6TqZVazyjjj`）；本輪工作 session 改名並移到專案目錄。
+
+## 2026-12-26 首頁日期資訊列換行紊亂修正（1.1.28 / 39）
+
+- 問題：手機系統字體放大（1.45×）時，「生活節奏」下方日期資訊列出現「本機／行事曆」、「農曆十／一月十八」、「第／52 週」等斷行紊亂。根因是 `localization.css` 的 `.workspace-calendar .hero p{display:flex!important}` 把整段文字與兩個 span 當 flex items 並容許內部換行。
+- 修正：`index.html` 的 `header()` 把日期、本機行事曆、時區、農曆、週數改為 `<p class="hero-meta">` 內各自獨立的 `<span>`，CSS `.hero p` 加 `display:flex;flex-wrap:wrap`、`.hero p>span{white-space:nowrap}`、以 `span+span::before` 產生分隔點，確保每個資訊片段整塊不拆字、只換行。`pages.test.mjs` 加對應檢查。
+- 版本升為 1.1.28（versionCode 39），APK 已重建並安裝實機；產物 `android-apk-kit/output/LifeTempo-1.1.28-release.apk`。測試 135 tests / 132 pass / 0 fail / 3 skipped。
+
+## 2026-12-26 字體放大時各頁面截字／重疊修正（1.1.29 / 40）
+
+- 問題：系統字體 1.45×（搭配 App 字體大小 115–130%）時，各頁出現截字與重疊：底部導覽「☰ 更多」超出右緣被截、月曆日期數字溢出圓圈並與農曆重疊、預約列日期／時間斷成多行、清單日期欄被壓窄逐字換行、共享行事曆「開啟行事曆」按鈕變直排、頁面切換按鈕「回首頁」斷字、週曆「第 52 週」與農曆欄位逐字換行。
+- 修正：
+  - `enhancements.js`：底部「更多」改成 icon `<span>`＋標籤（和其他 nav 一致，不再因 inline 文字過寬溢出）；共享行事曆列改用 `.shared-calendar-row` flex 版面。
+  - `localization.css`：月曆 `.month-day-number` 改用 `em` 自適應寬高（`min-width:1.5em;height:1.5em`）避免大字的數字溢出重疊；950px 以下預約列改 flex-wrap、日期／時間 `nowrap`、按鈕自動換行靠右；`.day-head .lunar{white-space:nowrap}`；新增 `.shared-calendar-row` 樣式。
+  - `index.html`：`.weeknum` nowrap、週曆第一欄改 `max-content`、日期欄最小 96px；手機 `.agenda-day` 改單欄堆疊；`.page-navigation` 手機版改 flex-wrap + nowrap；`.mobile-head` 可換行；350px 以下縮小底部導覽字級。
+  - `pages.test.mjs` 新增「large font scaling keeps navigation, month cells, agenda and booking rows from clipping」並更新 page-navigation 檢查。
+- 驗證：Playwright 390x844 與 320x568，模擬系統字體 145%（`text-size-adjust`）＋ App 字體 115%／130%，重跑 10 頁＋設定展開＋8 個 modal；僅剩月曆行程標籤因格子過窄的省略號（非重疊）。測試 136 tests / 133 pass / 0 fail / 3 skipped。
+- 版本升為 1.1.29（versionCode 40），APK 已重建並安裝實機；產物 `android-apk-kit/output/LifeTempo-1.1.29-release.apk`。
+
+## 2026-12-26 搜尋框與週曆日期欄大字體裁切修正（1.1.30 / 41）
+
+- 問題：字體放大時手機首頁搜尋框 placeholder「搜尋行程…」被固定寬度 135–150px 截掉；週曆日期欄的農曆（如「十一月十二」）在 96px 欄寬內被裁切。
+- 修正：`index.html` 手機版 `.search` 改 `flex:1 1 190px;min-width:0`、`.search input{width:100%}`（移除 110/135/150px 固定寬），空間不足時下拉選單自動換到下一行，placeholder 不再被截；`weekView()` 日欄加 `data-day-col`／`data-min-col`，`enhancements.js` 新增 `fitWeekColumns()` 在 render 後與字型載入完成時依實際農曆文字寬度加大該日欄寬（`minmax(need px,1fr)`），週曆仍可橫向捲動。
+- 驗證：Playwright 390x844／320x568、系統字體 145%＋App 字體 130%，搜尋 placeholder 完整顯示（可用寬 317px vs 文字 138px）；週曆每欄 99px、農曆文字 83px 不再被裁。測試 136 tests / 133 pass / 0 fail / 3 skipped。
+- 版本升為 1.1.30（versionCode 41），APK 已重建並安裝實機；產物 `android-apk-kit/output/LifeTempo-1.1.30-release.apk`。
+
 ## 待決／後續
 
-1. 是否要將 `LifeTempo-1.1.25-release.apk` 安裝到手機測試（需連接裝置與使用者確認）。
+1. `LifeTempo-1.1.30-release.apk` 已安裝到手機；1.1.25 測試項目已過時可略過。
 2. 長期 Android 原始碼修復（原生語音、完整 widget 與 3 個未完成 Java 檔）仍可另案進行。
 3. `C:\Users\user\LifeTempo-App` 備份要保留多久由使用者決定。

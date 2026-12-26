@@ -25,6 +25,7 @@ test('version.json, app-version.js, gradle and UI stay aligned',()=>{
   assert.match(gradle,new RegExp('versionName = "' + json.name.replaceAll('.', '\\.') + '"'));
   assert.match(html,/<script src="app-version\.js"><\/script>/);
   assert.match(html,/id="appVersionInfo"/);
+  assert.match(html,/id="homeVersionInfo">版本 \$\{esc\(appVersionLabel\(\)\)\}/);
 });
 
 test('mobile layout reserves nav, safe-area and keyboard space for pages and modals',()=>{
@@ -36,6 +37,8 @@ test('mobile layout reserves nav, safe-area and keyboard space for pages and mod
   assert.match(enhancements,/visualViewport/);
   assert.match(enhancements,/keepFocusedFieldVisible/);
   assert.match(enhancements,/ResizeObserver/);
+  assert.match(html,/class="hero-meta"/);
+  assert.match(html,/\.hero p>span\{white-space:nowrap\}/);
 });
 
 test('mobile keeps calendar navigation controls and AI planning is removed',()=>{
@@ -49,8 +52,23 @@ test('mobile keeps calendar navigation controls and AI planning is removed',()=>
 
 test('desktop hides bottom navigation while phone navigation remains fixed',()=>{
   const html=read('index.html');
-  assert.match(html,/@media\(min-width:651px\)\{\s*\.bottom-nav\{display:none!important\}\s*\.app\{padding-bottom:0\}\s*\}/);
+  assert.match(html,/@media\(min-width:651px\)\{\s*\.bottom-nav\{display:none!important\}\s*\.app\{padding-bottom:0;padding-left:env\(safe-area-inset-left\);padding-right:env\(safe-area-inset-right\)\}\s*\}/);
   assert.match(html,/@media\(max-width:650px\)\{[\s\S]*?\.bottom-nav\{position:fixed;bottom:0/);
+});
+
+test('large font scaling keeps navigation, month cells, agenda and booking rows from clipping',()=>{
+  const html=read('index.html'),css=read('localization.css'),enh=read('enhancements.js');
+  assert.match(enh,/more\.innerHTML='<span aria-hidden="true">☰<\/span>更多'/);
+  assert.match(enh,/class="agenda-day shared-calendar-row"/);
+  assert.match(css,/\.shared-calendar-row\{display:flex;flex-wrap:wrap/);
+  assert.match(css,/\.month-cell \.month-day-number\{min-width:1\.5em;width:auto;height:1\.5em/);
+  assert.match(css,/@media\(max-width:950px\)\{\s*\.booking-columns\{display:none\}\s*\.booking-slot\{display:flex;flex-wrap:wrap/);
+  assert.match(html,/\.agenda-day\{grid-template-columns:minmax\(0,1fr\);gap:6px\}/);
+  assert.match(html,/grid-template-columns:max-content/);
+  assert.match(html,/@media\(max-width:350px\)\{/);
+  assert.match(html,/\.search\{flex:1 1 190px;min-width:0\}\.search input\{width:100%\}/);
+  assert.match(enh,/function fitWeekColumns\(\)/);
+  assert.match(html,/data-min-col=/);
 });
 
 test('mobile today/calendar/month navigation clears search and lands on the selected view',()=>{
@@ -127,7 +145,7 @@ test('mobile month date badge and fixed navigation are restricted to phone width
 test('desktop and mobile share a responsive page navigation bar',()=>{
   const html=read('index.html');
   assert.match(html,/\.page-navigation\{display:flex;justify-content:flex-end/);
-  assert.match(html,/@media\(max-width:650px\)\{\.page-navigation\{display:grid/);
+  assert.match(html,/@media\(max-width:650px\)\{\.page-navigation\{display:flex;flex-wrap:wrap/);
   assert.match(read('enhancements.js'),/id="pageHome"/);
   assert.match(read('enhancements.js'),/id="pagePrevious"/);
   assert.match(read('enhancements.js'),/id="pageNext"/);
